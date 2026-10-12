@@ -1186,22 +1186,29 @@ $search_num_of_rows =$jsonResponseAPIData['total_records'];
     curl_setopt($chcsv2, CURLOPT_HTTPHEADER,array('Content-Type: application/json'));
     curl_setopt($chcsv2, CURLOPT_TIMEOUT, 80);
     $response_api = curl_exec($chcsv2);
+    $ai_api_error = '';
+    $ai_http_code = (int)curl_getinfo($chcsv2, CURLINFO_HTTP_CODE);
     if(curl_error($chcsv2)){
-            echo 'Request Error:' . curl_error($chcsv2);
+            $ai_api_error = 'Could not reach the AI search service (' . curl_error($chcsv2) . ').';
+            $jsonResponseAPIData = array();
     }else{
             $jsonResponseAPIData = json_decode($response_api, JSON_UNESCAPED_UNICODE);
             // echo "<pre>";
-            // print_r($jsonResponseAPIData); 
+            // print_r($jsonResponseAPIData);
 			// echo "</pre>";
 			// die;
-           
-            
+
+
     }
     curl_close($chcsv2);
+    if($ai_api_error === '' && (!is_array($jsonResponseAPIData) || !isset($jsonResponseAPIData['search_criteria']))){
+        $ai_api_error = 'AI search service is unavailable' . ($ai_http_code >= 400 ? ' (HTTP ' . $ai_http_code . ')' : '') . '. Please try again later.';
+        $jsonResponseAPIData = array();
+    }
     $display_data="";
     $display_search_key="";
     if(!empty($jsonResponseAPIData)){
-        $search_num_of_rows =$jsonResponseAPIData['total_records']; 
+        $search_num_of_rows =$jsonResponseAPIData['total_records'];
         $search_criteria =$jsonResponseAPIData['search_criteria'];
         // echo "<pre>";
         // print_r($search_criteria);
@@ -1615,7 +1622,11 @@ if($search_num_of_rows > 0) {
    $buttons .='</div><!--search--><!--paging-->';
 }
 else {
-        $buttons .= '<div class="error" style="text-align:center;">No Results Found</div><div>&nbsp;</div>';
+        if(!empty($ai_api_error)){
+                $buttons .= '<div class="error" style="text-align:center;">'.htmlspecialchars($ai_api_error, ENT_QUOTES).'</div><div>&nbsp;</div>';
+        } else {
+                $buttons .= '<div class="error" style="text-align:center;">No Results Found</div><div>&nbsp;</div>';
+        }
 }
 $buttons .= '<div style="clear:both;height:5px;">&nbsp;</div></div>';
 if($search_num_of_rows > 0) {
