@@ -104,6 +104,9 @@ class databaseReadWrite {
 			if($this->current_dbh===false && $this->databaseReadWrite_die){
 				die('Unable to connect to database '.$this->current_connection); //mysqli_connect_errno() mysqli_connect_error()
 			}
+			if($this->current_dbh!==false){
+				mysqli_query($this->current_dbh, "SET SESSION sql_mode='ONLY_FULL_GROUP_BY,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION'");
+			}
 			$this->select_db();
 			//mysqli_set_charset($this->current_dbh,'UTF-8');
 		}
@@ -121,7 +124,11 @@ class databaseReadWrite {
 		$this->connection($connection);
 		if(isset(self::$connections) && isset(self::$connections[$this->current_connection])){
 			//$rs = mysql_query($query,$this->current_dbh);
-			$rs = mysqli_query($this->current_dbh, $query);
+			try {
+				$rs = mysqli_query($this->current_dbh, $query);
+			} catch (\Throwable $e) {
+				$rs = false;
+			}
 			if($rs===false && ($die || $this->databaseReadWrite_die)){
 				die('Database '.$this->current_connection.' '.$this->error());
 			}
@@ -135,19 +142,19 @@ class databaseReadWrite {
 		return $rs;
 	}
 	function num_rows($rs){
-		//return mysql_num_rows($rs);
+		if($rs === false) return 0;
 		return mysqli_num_rows($rs);
 	}
 	function fetch_array($rs){
-		//return mysql_fetch_array($rs);
+		if($rs === false) return null;
 		return mysqli_fetch_array($rs);
 	}
 	function fetch_row($rs){
-		//return mysql_fetch_row($rs);
+		if($rs === false) return null;
 		return mysqli_fetch_row($rs);
 	}
 	function fetch_assoc($rs){
-		//return mysql_fetch_assoc($rs);
+		if($rs === false) return null;
 		return mysqli_fetch_assoc($rs);
 	}
 	function real_escape_string($string){
