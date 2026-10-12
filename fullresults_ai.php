@@ -1801,6 +1801,7 @@ if($search_num_of_rows > 0) {
             $queryI = "SELECT UNIX_TIMESTAMP(img_document_createddate) FROM cscan_img_document WHERE productID=$productID AND document_id=1 AND img_document_default=1";
             $query_resultI = $DRW->query($queryI,$DRW_read);
             $dataI = $DRW->fetch_row($query_resultI);
+            $img_createddate_ts = 0;
             if(!empty($dataI[0])){
                  $img_createddate_ts = (float)$dataI[0];
             }
@@ -1960,7 +1961,7 @@ if($search_num_of_rows > 0) {
                 $query_result3 = $DRW->query($query3,$DRW_read);
                 $numrows3=$DRW->num_rows($query_result3);
                 $resultData=$DRW->fetch_array($query_result3);
-                $electronicID=$resultData['electronicID'];
+                $electronicID=is_array($resultData) ? $resultData['electronicID'] : null;
                 if($numrows3>0 && $electronicID==1){
                     $query2 = "select muid from cscan_product_email where productID=$productID";   
                     $query_result2 = $DRW->query($query2,$DRW_read);
