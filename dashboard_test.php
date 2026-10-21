@@ -63,7 +63,13 @@ function callAPI($method, $url, $data){
  $posted_retail_data=array();
 $posted_retail_data['page_number']=1;
 if(isset($_REQUEST['entries']) and $_REQUEST['entries']!='') {
-$entries=(int)$_REQUEST['entries'];
+	$entries=(int)$_REQUEST['entries'];
+	$_SESSION['dashboard_entries']=$entries;
+} elseif(!empty($_SESSION['dashboard_entries'])) {
+	$entries=(int)$_SESSION['dashboard_entries'];
+}
+if(empty($entries) || !in_array($entries, array(10,25,50,100))) {
+	$entries=10;
 }
 $pagelimit=$posted_retail_data['page_size']=!empty($entries) ? $entries : 10;
 if(isset($_GET['p'])) {
@@ -79,9 +85,6 @@ else {
 	$p = 0;
     $posted_retail_data['page_number']=1;
 }
-echo "<pre>";
-print_r($_REQUEST);
-echo "</pre>";
 $energy_type = [];
 if(isset($_REQUEST['clear_button']) and $_REQUEST['clear_button']=='Clear Search') {
 	       $_SESSION['electricitynaturalgas']="";
@@ -95,12 +98,22 @@ if(isset($_REQUEST['clear_button']) and $_REQUEST['clear_button']=='Clear Search
           $_SESSION['producttype']="";
           $_REQUEST['producttype']="";
           $_REQUEST['entries']="10";
+          $_SESSION['dashboard_entries']=10;
+          $entries=10;
+          $pagelimit=$posted_retail_data['page_size']=10;
+          $p=0;
+          $posted_retail_data['page_number']=1;
         
+}
+if(isset($_REQUEST['search_button'])) {
+	foreach(array('electricitynaturalgas','term','state','edc','producttype') as $f) {
+		if(empty($_REQUEST[$f])) { $_SESSION[$f]=""; }
+	}
 }
 $energy_type = [];
 if (!empty($_REQUEST['electricitynaturalgas'])) {
 
-    $energy_type = array_filter($_REQUEST['electricitynaturalgas']);
+    $energy_type = array_values(array_filter($_REQUEST['electricitynaturalgas']));
     $energy_type = array_map('intval', $energy_type);
 
     $_SESSION['electricitynaturalgas'] = $energy_type;
@@ -108,29 +121,29 @@ if (!empty($_REQUEST['electricitynaturalgas'])) {
 
 } elseif (!empty($_SESSION['electricitynaturalgas'])) {
 
-    $energy_type = array_map('intval', $_SESSION['electricitynaturalgas']);
+    $energy_type = array_values(array_map('intval', $_SESSION['electricitynaturalgas']));
     $posted_retail_data['energy_type'] = $energy_type;
 }
 
-$term = [];
+$term_ids = [];
 if (!empty($_REQUEST['term'])) {
 
-    $energy_type = array_filter($_REQUEST['term']);
-    $energy_type = array_map('intval', $energy_type);
+    $term_ids = array_values(array_filter($_REQUEST['term']));
+    $term_ids = array_map('intval', $term_ids);
 
-    $_SESSION['term'] = $energy_type;
-    $posted_retail_data['term'] = $energy_type;
+    $_SESSION['term'] = $term_ids;
+    $posted_retail_data['term'] = $term_ids;
 
 } elseif (!empty($_SESSION['term'])) {
 
-    $energy_type = array_map('intval', $_SESSION['term']);
-    $posted_retail_data['term'] = $energy_type;
+    $term_ids = array_values(array_map('intval', $_SESSION['term']));
+    $posted_retail_data['term'] = $term_ids;
 }
 
 $state = [];
 if (!empty($_REQUEST['state'])) {
 
-    $state = array_filter($_REQUEST['state']);
+    $state = array_values(array_filter($_REQUEST['state']));
     $state = array_map('intval', $state);
 
     $_SESSION['state'] = $state;
@@ -138,13 +151,13 @@ if (!empty($_REQUEST['state'])) {
 
 } elseif (!empty($_SESSION['state'])) {
 
-    $state = array_map('intval', $_SESSION['state']);
+    $state = array_values(array_map('intval', $_SESSION['state']));
     $posted_retail_data['state_id'] = $state;
 }
 $edc = [];
 if (!empty($_REQUEST['edc'])) {
 
-    $edc = array_filter($_REQUEST['edc']);
+    $edc = array_values(array_filter($_REQUEST['edc']));
     $edc = array_map('intval', $edc);
 
     $_SESSION['edc'] = $edc;
@@ -152,14 +165,14 @@ if (!empty($_REQUEST['edc'])) {
 
 } elseif (!empty($_SESSION['edc'])) {
 
-    $edc = array_map('intval', $_SESSION['edc']);
+    $edc = array_values(array_map('intval', $_SESSION['edc']));
     $posted_retail_data['edc_id'] = $edc;
 }
 
 $producttype =[];
 if (!empty($_REQUEST['producttype'])) {
 
-    $producttype = array_filter($_REQUEST['producttype']);
+    $producttype = array_values(array_filter($_REQUEST['producttype']));
     $producttype = array_map('intval', $producttype);
 
     $_SESSION['producttype'] = $producttype;
@@ -167,18 +180,59 @@ if (!empty($_REQUEST['producttype'])) {
 
 } elseif (!empty($_SESSION['producttype'])) {
 
-    $producttype = array_map('intval', $_SESSION['producttype']);
+    $producttype = array_values(array_map('intval', $_SESSION['producttype']));
     $posted_retail_data['product_type'] = $producttype;
 }
 $RETAIL_DASHBOARD_UAT="https://api1-uat.competiscan.com/energy-dashboard-client/v1/dashboard-retail-energy-Listing";
-echo $posted_retail_dasboard_data=json_encode($posted_retail_data,JSON_UNESCAPED_SLASHES);
+$posted_retail_dasboard_data=json_encode($posted_retail_data,JSON_UNESCAPED_SLASHES);
 //$APIDIGITALURL=DIGITAL_DASHBOARD_UAT.'dashboard_data';
+if(isset($_GET['csv']) && $_GET['csv']=='1') {
+	// Export all rows matching the current filters: page through the listing API and stream a CSV
+	while(ob_get_level()) { ob_end_clean(); }
+	ini_set('display_errors', 0);
+	set_time_limit(0);
+	ini_set('memory_limit', '-1');
+	$csv_cols = array(
+		'Sr.No'=>'Sr. No', 'Retail_Marketer'=>'Retail Marketer', 'Electricity_Natural_Gas'=>'Electricity - Natural Gas',
+		'State'=>'State', 'EDC/LDC/TDSP'=>'EDC / LDC / TDSP', 'Product_Name'=>'Product Name', 'Product_Type'=>'Product Type',
+		'Offer_Rate'=>'Offer Rate ($)', 'Unit_of_Energy'=>'Unit of Energy', 'Term'=>'Term', 'Renewable'=>'% Renewable',
+		'Early_Termination_Fee'=>'Early Termination Fee ($)', 'Early_Termination_Notes'=>'Early Termination Notes',
+		'Monthly_Fee'=>'Monthly Fee ($)', 'Monthly_Fee_Notes'=>'Monthly Fee Notes', 'Price_to_Compare'=>'Price to Compare',
+		'Date'=>'Date', 'Notes'=>'Notes', 'Source'=>'Source'
+	);
+	header('Content-Type: text/csv; charset=utf-8');
+	header('Content-Disposition: attachment; filename="Competiscan_Export_'.date('Y-m-d_His').'.csv"');
+	$out = fopen('php://output', 'w');
+	fputcsv($out, array_values($csv_cols), ',', '"', '\\');
+	$export_data = $posted_retail_data;
+	$export_data['page_size'] = 5000;
+	$export_page = 1;
+	do {
+		$export_data['page_number'] = $export_page;
+		$export_resp = json_decode(callAPI('POST', $RETAIL_DASHBOARD_UAT, json_encode($export_data)), true);
+		$export_pages = isset($export_resp['total_pages']) ? (int)$export_resp['total_pages'] : 0;
+		if(empty($export_resp['Data'])) { break; }
+		foreach($export_resp['Data'] as $export_row) {
+			$line = array();
+			foreach($csv_cols as $k=>$label) {
+				$v = isset($export_row[$k]) ? $export_row[$k] : '';
+				// neutralise spreadsheet formula injection
+				if(is_string($v) && $v!=='' && strpos("=+-@", $v[0])!==false) { $v = "'".$v; }
+				$line[] = $v;
+			}
+			fputcsv($out, $line, ',', '"', '\\');
+		}
+		$export_page++;
+	} while($export_page <= $export_pages);
+	fclose($out);
+	exit;
+}
 $get_retail_energy_dashoboard_data = callAPI('POST', $RETAIL_DASHBOARD_UAT, $posted_retail_dasboard_data);
 $response_retail_dashboard_data = json_decode($get_retail_energy_dashoboard_data, true);
 // echo "<pre>";
 // print_r($response_retail_dashboard_data['Data']);
 // echo "<pre>";
-echo $num_of_rows = (int)$response_retail_dashboard_data['total_records'];
+$num_of_rows = (int)(isset($response_retail_dashboard_data['total_records']) ? $response_retail_dashboard_data['total_records'] : 0);
 //$postdigita_data['export']=true;
 //$posted_download= json_encode($postdigita_data);
 //$currenttime=time();
@@ -270,7 +324,7 @@ echo $num_of_rows = (int)$response_retail_dashboard_data['total_records'];
                   // echo "</pre>";
                   // die;
                   $selectany='selected=selected';
-                  $o_count = count($edc_list_array);
+                  $o_count = count($edc);
                   $selectany='';
                   if ($o_count == 0) {
                      $selectany='selected=selected';
@@ -283,7 +337,7 @@ echo $num_of_rows = (int)$response_retail_dashboard_data['total_records'];
                      //    continue;
                      // }
                      ?>
-                     <option  <?php if(in_array($edcData['edc_id'],$edc_list_array)) { echo "selected"; } ?> value="<?php echo $edcData['edc_id'];?>" ><?php echo htmlspecialchars($edcData['edc_name'], ENT_QUOTES); ?></option> 
+                     <option  <?php if(in_array($edcData['edc_id'],$edc)) { echo "selected"; } ?> value="<?php echo $edcData['edc_id'];?>" ><?php echo htmlspecialchars($edcData['edc_name'], ENT_QUOTES); ?></option> 
                   <?php 
                   }
                   ?>
@@ -315,7 +369,7 @@ echo $num_of_rows = (int)$response_retail_dashboard_data['total_records'];
    </div>
    <div class="bodytext">
       <div><strong>Product Type</strong></div>
-      <div><label>Fixed<input type="checkbox" id="producttype_1" name="producttype[]" value="1"></label> &nbsp; <label>Promotional<input type="checkbox" id="producttype_3" name="producttype[]" value="3"></label> &nbsp; <label>Variable<input type="checkbox" id="producttype_2" name="producttype[]" value="2"></label></div>
+      <div><label>Fixed<input type="checkbox" id="producttype_1" name="producttype[]" value="1"<?php if(in_array(1,$producttype)) echo ' checked="checked"'; ?>></label> &nbsp; <label>Promotional<input type="checkbox" id="producttype_3" name="producttype[]" value="3"<?php if(in_array(3,$producttype)) echo ' checked="checked"'; ?>></label> &nbsp; <label>Variable<input type="checkbox" id="producttype_2" name="producttype[]" value="2"<?php if(in_array(2,$producttype)) echo ' checked="checked"'; ?>></label></div>
       <div>&nbsp;</div>
    </div>
    <div class="bodytext">
@@ -350,7 +404,7 @@ echo $num_of_rows = (int)$response_retail_dashboard_data['total_records'];
                // die;
                $rows_term_data=$response_term['data'];
                $selectany='selected=selected';
-               $o_count = count($term_list_array);
+               $o_count = count($term_ids);
                $selectany='';
                if ($o_count == 0) {
                   $selectany='selected=selected';
@@ -363,7 +417,7 @@ echo $num_of_rows = (int)$response_retail_dashboard_data['total_records'];
                   //    continue;
                   // }
                   ?>
-                  <option  <?php if(in_array($termData['TermLengthID'],$term_list_array)) { echo "selected"; } ?> value="<?php echo $termData['TermLengthID'];?>" ><?php echo htmlspecialchars($termData['TermLengthName'], ENT_QUOTES); ?></option> 
+                  <option  <?php if(in_array($termData['TermLengthID'],$term_ids)) { echo "selected"; } ?> value="<?php echo $termData['TermLengthID'];?>" ><?php echo htmlspecialchars($termData['TermLengthName'], ENT_QUOTES); ?></option> 
                <?php 
                }
                ?>
@@ -425,10 +479,10 @@ echo $num_of_rows = (int)$response_retail_dashboard_data['total_records'];
       <strong>
          Show 
          <select name="entries" id="entries" size="1" class="combo_box" style="width:100px;">
-            <option <?php echo (isset($_REQUEST['entries']) && $_REQUEST['entries'] == 10) ? 'selected' : ''; ?> value="10">10</option>
-            <option <?php echo (isset($_REQUEST['entries']) && $_REQUEST['entries'] == 25) ? 'selected' : ''; ?> value="25">25</option>
-            <option <?php echo (isset($_REQUEST['entries']) && $_REQUEST['entries'] == 50) ? 'selected' : ''; ?> value="50">50</option>
-            <option <?php echo (isset($_REQUEST['entries']) && $_REQUEST['entries'] == 100) ? 'selected' : ''; ?> value="100">100</option>
+            <option <?php echo $entries == 10 ? 'selected' : ''; ?> value="10">10</option>
+            <option <?php echo $entries == 25 ? 'selected' : ''; ?> value="25">25</option>
+            <option <?php echo $entries == 50 ? 'selected' : ''; ?> value="50">50</option>
+            <option <?php echo $entries == 100 ? 'selected' : ''; ?> value="100">100</option>
          </select>
          Entries
       </strong>
@@ -491,7 +545,7 @@ echo $num_of_rows = (int)$response_retail_dashboard_data['total_records'];
                                 $product_type=$row['Product_Type'];
                                 $Retail_marketer=$row['Retail_Marketer'];
                                 $offer_rate=$row['Offer_Rate'];
-                                $term=$row['Term'];
+                                $term_len=$row['Term'];
                                 $unit_of_energy=$row['Unit_of_Energy'];
                                 $edc_ldc_tdsp=$row['EDC/LDC/TDSP'];
                                 $renewable=$row['Renewable'];
@@ -519,7 +573,7 @@ echo $num_of_rows = (int)$response_retail_dashboard_data['total_records'];
                             <td class="bodytext" valign="top"><?php echo $Retail_marketer; ?></td>
                             <td class="bodytext" valign="top"><?php if($product_type!=""){echo $product_type;}else{ echo "NA";} ?></td>
                             <td class="bodytext" valign="top"><?php echo $offer_rate;?></td>
-                            <td class="bodytext" valign="top"><?php echo $term; ?></td>
+                            <td class="bodytext" valign="top"><?php echo $term_len; ?></td>
                             <td class="bodytext" valign="top"><?php echo $renewable; ?></td>
                             <td class="bodytext" valign="top"><?php echo $unit_of_energy; ?></td>
                             <td class="bodytext" valign="top"><?php echo $edc_ldc_tdsp; ?></td>
@@ -560,67 +614,24 @@ echo $num_of_rows = (int)$response_retail_dashboard_data['total_records'];
                 <div>
 		           <div class="error" style="float:left;"></div>
                  <div class="bodytext" style="float:right;font-style:italic;font-size:smaller;"></div>
-                 <?php if($num_of_rows > $pagelimit){ ?>
-                 <table border="0" width="100%" cellspacing = "0"  cellpadding ="4">
-                    <tr><td>&nbsp;</td></tr>
-                    <?php
-                    $firstlink = '[First]';
-                    $prevlink = '[Prev]';
-                    $nextlink = '[Next]';
-                    $lastlink = '[Last]';
-                    $middlelinks = '';
+                 <?php if($num_of_rows > 0){
                     $limstart = $p;
                     $limiter = $pagelimit;
                     $rowcnt = $num_of_rows;
-                    $show = 10;
-                    
-                    //first and previous only if not on first
-                    if ($limstart > 0) {
-                        if ($limstart >= $limiter)
-                            $prev = $limstart - $limiter;
-                        else
-                            $prev = 0;
-                        $firstlink = "[<a href=\"{$_SERVER['PHP_SELF']}?p=0\">First</a>]";
-                        $prevlink = "<a href=\"{$_SERVER['PHP_SELF']}?p=$prev\">&laquo; Prev $limiter</a>";
+                    $to = min($limstart + $limiter, $rowcnt);
+                    $self = $_SERVER['PHP_SELF'];
+                    echo '<div class="error" style="clear:both;">Showing '.($limstart + 1).' to '.$to.' of '.$rowcnt.' entries</div>';
+                    if($rowcnt > $limiter){
+                        echo '<div class="bodytext">';
+                        if($limstart > 0){
+                            echo '<a href="'.$self.'?p='.max(0, $limstart - $limiter).'">Previous</a> &nbsp; ';
+                        }
+                        if($limstart + $limiter < $rowcnt){
+                            echo '<a href="'.$self.'?p='.($limstart + $limiter).'">Next</a>';
+                        }
+                        echo '</div>';
                     }
-                    // middle loop through total results
-                    $numbers = ceil($rowcnt / $limiter);
-                    $loopstart = ceil($limstart / $limiter);
-                    if ($loopstart < ($show - 1))
-                        $loopstart = 0; // begin, do not move until 4
-                    if ($numbers < $show)
-                        $loopend = $numbers; // loopend is less than $show
-                    else
-                        $loopend = $loopstart + $show;
-                    if ($loopend > $numbers && $loopstart != 0) { // end, show last $show
-                        $loopstart = $numbers - $show;
-                        $loopend = $numbers;
-                    }
-                    for ($i = $loopstart; $i < $loopend; $i++) {
-                        $startnum = $limiter * $i;
-                        if ($startnum != $limstart) {
-                            $middlelinks .= "<a href=\"{$_SERVER['PHP_SELF']}?p=$startnum\">" . ($i + 1) . "</a> ";
-                        } else
-                            $middlelinks .= ($i + 1) . ' ';
-                    }
-                    //next and last if not on last
-                    if ($limstart < $rowcnt && (($limstart + ($limiter * 2)) < $rowcnt || ($rowcnt - ($limstart + $limiter)) > 0)) {
-                        $next = $limstart + $limiter;
-                        $nextlink = "<a href=\"{$_SERVER['PHP_SELF']}?p=$next\">Next $limiter &raquo;</a>";
-                        $lastlink = "[<a href=\"{$_SERVER['PHP_SELF']}?p=" . (($numbers - 1) * $limiter) . "\">Last</a>]";
-                    }
-                    if ($middlelinks != '')
-                        $middlelinks = "[ $middlelinks ] &nbsp;";
-                    print "<tr><td align=\"center\" class=\"bodytext\">$firstlink &nbsp; $prevlink &nbsp; $middlelinks $nextlink &nbsp; $lastlink</td></tr>";
-                    print "<tr><td align=\"center\" class=\"bodytext\">Showing results " . ($limstart + 1) . " to ";
-                    if ($limstart + $limiter < $rowcnt)
-                        print ($limstart + $limiter);
-                    else
-                        print $rowcnt;
-                    print " of $rowcnt</td></tr>";
-                    ?>
-                </table>
-                 <?php } ?>
+                 } ?>
                 </div>
             
         </form>
@@ -776,6 +787,18 @@ $(function() {
    });
 </script>
 <script>
+function show_csv() {
+	document.location.href = "dashboard_test.php?csv=1&" + $("#searchForm").serialize();
+}
+function move_page_top() {
+	document.location.href = "#";
+}
+function clear_info_container() {
+	var f = $('<form method="post" action=""></form>');
+	f.append('<input type="hidden" name="clear_button" value="Clear Search">');
+	$('body').append(f);
+	f.submit();
+}
 function show_result_detail(number) {
 	var element = $("#detail_"+number);
 	var element2 = $("#detail_img_"+number);
