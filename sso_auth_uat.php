@@ -18,11 +18,10 @@ if(!defined('ENV')){
     define('ENV',getenv('SERVER_NAME'));
    }
   
-//if(ENV == 'localhost' || ENV == 'demo.competiscan.com'){
     if(ENV == 'localhost'){
         $siteUrl='http://localhost/competiscan.com/login_test.php';
     }elseif(ENV == 'demo.competiscan.com'){
-        $siteUrl='http://demo.competiscan.com/';
+        $siteUrl='http://demo.competiscan.com/login_test.php';
     }elseif(ENV == 'demo1.competiscan.com'){
         $siteUrl='http://demo1.competiscan.com/login_test.php';
     }else{
