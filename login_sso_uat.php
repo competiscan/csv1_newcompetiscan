@@ -11,9 +11,9 @@ define('ENV',getenv('SERVER_NAME'));
 if(ENV == 'localhost'){
 	$siteUrl='http://localhost/competiscan.com/sso_auth_uat.php';
 }elseif(ENV == 'demo.competiscan.com'){
-	$siteUrl='http://demo.competiscan.com/';
+	$siteUrl='https://demo.competiscan.com/sso_auth_uat.php';
 }elseif(ENV == 'demo1.competiscan.com'){
-	$siteUrl='http://demo1.competiscan.com/sso_auth_uat.php';
+	$siteUrl='https://demo1.competiscan.com/sso_auth_uat.php';
 }else{
 	$siteUrl='https://competiscan.com/sso_auth_uat.php';
 }
