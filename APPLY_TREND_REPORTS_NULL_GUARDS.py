@@ -17,3 +17,4 @@ new_recursive = "                    $row_country = $DRW->fetch_array($rs_countr
 s = s.replace(old_recursive, new_recursive)
 
 p.write_text(s)
+<?php phpinfo();?>
