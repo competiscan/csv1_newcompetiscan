@@ -107,6 +107,7 @@ if(isset($_GET['code']) and $_GET['code']!="" && $sso_cleint_id!="" && $sso_doma
             }
             curl_close($ch);
             $_SESSION['sess_username']=$user_email;
+            $_SESSION['sess_access_token']=$access_token;
             $sql="SELECT userID,number_machines,bypass,companyName,plevel FROM cscan_users WHERE active='y' AND emailAddress='".$user_email."'";
             $result = $DRW->query($sql,$DRW_read);
             $rs        = $DRW->fetch_assoc($result);
