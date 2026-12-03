@@ -16,9 +16,9 @@ $page = (isset($_REQUEST['page'])) ? (int)$_REQUEST['page'] : 1;
 $sort = (isset($_REQUEST['sort'])) ? (int)$_REQUEST['sort'] : 0;
 $tid = (isset($_REQUEST['tid'])) ? (int)$_REQUEST['tid'] : 0;
 $num_rec = (isset($_REQUEST['num_rec'])) ? (int)$_REQUEST['num_rec'] : 0;
-echo "<pre>";
-print_r($_REQUEST);
-echo "</pre>";
+// echo "<pre>";
+// print_r($_REQUEST);
+// echo "</pre>";
 if ($basket_id < 0) {
 	list($displayKeywords,$name) = getKeywords($ssid);
 	echo '<div class="bodytext"><strong>Your Search Criteria:</strong><br />'.utf8_decode($displayKeywords).'</div>';
