@@ -35,7 +35,7 @@ $city = $_REQUEST['city'];
     }
     // OPTIONS:
     curl_setopt($curl, CURLOPT_URL, $url);
-    curl_setopt($curl, CURLOPT_HTTPHEADER, array('Content-Type: application/json','User-Agent:'.$_SERVER['HTTP_USER_AGENT'], 'X-Forwarded-For:'.$_SERVER['REMOTE_ADDR']));
+    curl_setopt($curl, CURLOPT_HTTPHEADER, array('Content-Type: application/json','User-Agent:'.$_SERVER['HTTP_USER_AGENT'], 'X-Forwarded-For:'.$_SERVER['REMOTE_ADDR'],'Authorization: Bearer '.$_SESSION['sess_access_token']));
     curl_setopt($curl, CURLOPT_RETURNTRANSFER, 1);
     curl_setopt($curl, CURLOPT_HTTPAUTH, CURLAUTH_BASIC);
     // EXECUTE:
@@ -309,6 +309,7 @@ if($_REQUEST['action']=='express_download'){
     curl_setopt($ch_download, CURLOPT_RETURNTRANSFER, 1); 
     curl_setopt($ch_download, CURLOPT_HTTPHEADER, array('Content-Type: application/json',
     'Accept: application/json',
+    'Authorization: Bearer '.$_SESSION['sess_access_token'],
     'User-Agent: Competiscan-Export-Service/1.0'));
     $result_download = curl_exec($ch_download);
     //  echo "<pre>";
