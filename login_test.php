@@ -175,9 +175,9 @@ if(isset($_POST['login']) || isset($_SESSION['sess_username'])){
 			$_SESSION['sess_category'] = array();
 			$_SESSION['sess_subcategory'] = array();
 			$_SESSION['sess_search_exclude'] = array();
-                        $_SESSION['sess_search_additional_field']= array();
-                        ################# Start for Anotation Tool Link Permission################
-                        $_SESSION['sess_anotation_tool_link']= array();
+			$_SESSION['sess_search_additional_field']= array();
+			################# Start for Anotation Tool Link Permission################
+			$_SESSION['sess_anotation_tool_link']= array();
 		}
 		else {
 			if($_POST['login']=='index'){
@@ -227,7 +227,7 @@ if(isset($_POST['login']) || isset($_SESSION['sess_username'])){
             $username = '';
             $password = '';
         }
-		$cookieArray = array($username,$password,$IPAddress,$_SESSION['sess_userID'],$secretcode,$time);
+		$cookieArray = array($username,$password,$IPAddress,$_SESSION['sess_userID'],$_SESSION['sess_access_token'],$secretcode,$time);
 		$cookieArray = array_map('urlencode',$cookieArray);
 		setcookie('competiscaner',implode(":",$cookieArray),$time+(86400*364),$COOKIEPATH,$COOKIEDOMAIN);
 		
