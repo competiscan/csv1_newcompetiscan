@@ -6,6 +6,15 @@ include 'header_top_test.php';
 if(!defined('ENV')){
 define('ENV',getenv('SERVER_NAME'));
 }
+if(ENV == 'localhost'){
+        $siteUrl='http://localhost/competiscan.com/login_test.php';
+    }elseif(ENV == 'demo.competiscan.com'){
+        $siteUrl='https://demo.competiscan.com/login_test.php';
+    }elseif(ENV == 'demo1.competiscan.com'){
+        $siteUrl='https://demo1.competiscan.com/login_test.php';
+    }else{
+        $siteUrl='https://www.competiscan.com/login_test.php';
+    }
 $message = '';
 $loc = "fullsearch.php?searchview=2";
 $number_machines = 1;
@@ -189,7 +198,7 @@ if (isset($_POST['login']) || isset($_POST['verify_opt_seession']) || (isset($_G
 							$username = '';
 							$password = '';
 						}
-						$cookieArray = array($username,$password,$IPAddress,$_SESSION['sess_userID'],$secretcode,$time);
+						$cookieArray = array($username,$password,$IPAddress,$_SESSION['sess_userID'], $_SESSION['sess_access_token'],$secretcode,$time);
 						$cookieArray = array_map('urlencode',$cookieArray);
 						$COOKIEDOMAIN='.competiscan.com';
 						setcookie('competiscaner',
@@ -229,10 +238,14 @@ if (isset($_POST['login']) || isset($_POST['verify_opt_seession']) || (isset($_G
             case 401:
 				$message="<ul><li style='text-align:center'>".$resuserdata['message']."</li></ul>";
 				break;
-			 case 403:
+			case 403:
 				 if ($resuserdata['message'] == "SSO login required.") {
-					header("Location: login_sso.php");
-					exit;
+					if(ENV == 'demo.competiscan.com'){
+						header("Location: login_sso_uat.php");exit;
+					}else{
+						header("Location: login_sso.php");exit;
+					}
+					
 				 }
 				$message="<ul><li style='text-align:center'>".$resuserdata['message']."</li></ul>";
 				break;

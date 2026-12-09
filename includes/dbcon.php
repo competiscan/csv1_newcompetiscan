@@ -40,7 +40,7 @@ define("CLIENT_SECRET", "h935u6cjmsgq58seaa51e3vchbf2fitcph45mu8mhl4ci08mou");
 define("ACCESS_UAT_API_URL", "https://api2.competiscan.com/users/v1/user-from-token");
 define("SCOPE", ""); // optional
 
-define("CALLBACK_URL_UAT1", "https://competiscan.com/sso_auth_uat.php");
+
 define("AUTH_URL_NMG", "https://samluat.competiscan.com/login?");
 define("ACCESS_TOKEN_URL_NMG", "https://samluat.competiscan.com/oauth2/token");
 define("CLIENT_ID_NMG", "6dlvlc0pl9ar5ct3sub70s00s5");
@@ -58,6 +58,7 @@ if(!defined('ENV')){
 }
 
 if(ENV == 'localhost' || ENV == 'demo.competiscan.com' || ENV == 'demo1.competiscan.com'){
+define("CALLBACK_URL_UAT1", "https://demo.competiscan.com/sso_auth_uat.php");
 define("API_URL_ELASTIC_FAST","https://api1-uat.competiscan.com/elasticsearch-service-fastapi-uat/v1/search");
 define("API_URL_EMAIL_ALERT_FASTAPI","https://api1-uat.competiscan.com/elasticsearch-service-fastapi-uat/v1/search/onlypids");
 define("API_DOWNLOADURL_FASTAPI","https://api1-uat.competiscan.com/elasticsearch-service-fastapi-uat/v1/search/download");
@@ -98,6 +99,7 @@ define("APIURL_CHART_UAT","https://myexcel.competiscan.com/");
 define("APIURL_CHART_PROD","https://myexcel.competiscan.com/");
 
 }else{
+define("CALLBACK_URL_UAT1", "https://competiscan.com/sso_auth_uat.php");
 define("API_URL_ELASTIC_FAST","https://api1.competiscan.com/elasticsearch/v1/search/");
 define("API_URL_EMAIL_ALERT_FASTAPI","https://api1.competiscan.com/elasticsearch/v1/search/onlypids");
 define("API_DOWNLOADURL_FASTAPI","https://api1.competiscan.com/elasticsearch/v1/search/download");

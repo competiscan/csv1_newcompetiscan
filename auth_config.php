@@ -1,5 +1,17 @@
 <?php
-error_reporting( 0 );
+error_reporting(E_ALL);
+ini_set('display_errors', 0);
+set_include_path(__DIR__ . PATH_SEPARATOR . get_include_path());
+ 
+set_error_handler(function ($no, $msg, $file, $line) {
+    $trace = '';
+    foreach (array_slice(debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS), 1, 5) as $t) {
+        $trace .= "\n    <- " . (isset($t['file']) ? $t['file'] . ':' . $t['line'] : '') . ' ' . (isset($t['function']) ? $t['function'] . '()' : '');
+    }
+    error_log(date('c') . " [$no] $msg in $file:$line" . $trace . "\n", 3, '/tmp/php_warnings.log');
+    return true;
+});
+//error_reporting( 0 );
 $DATABASEDEBUG = false;
 
 if(ob_get_level()<=1) {

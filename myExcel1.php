@@ -15,6 +15,7 @@ $basket_id = (isset($_REQUEST['bid'])) ? (int)$_REQUEST['bid'] : 0;
 $page = (isset($_REQUEST['page'])) ? (int)$_REQUEST['page'] : 1;
 $sort = (isset($_REQUEST['sort'])) ? (int)$_REQUEST['sort'] : 0;
 $tid = (isset($_REQUEST['tid'])) ? (int)$_REQUEST['tid'] : 0;
+$num_rec = (isset($_REQUEST['num_rec'])) ? (int)$_REQUEST['num_rec'] : 0;
 // echo "<pre>";
 // print_r($_REQUEST);
 // echo "</pre>";
@@ -1187,8 +1188,10 @@ if ($consumer) {
 		</div>
 		<div>&nbsp;</div>
 		<div>
+			<?php if($num_rec <=10000 && $num_rec >0) {  ?>
 		<input type="submit" name="submit3" value="Generate Chart for all Records" style="width:280px;margin-bottom:4px;" class="submitbutton" />
 		<!--<input type="button" name="submit3" value="Generate Chart for all Records" style="width:280px;margin-bottom:4px;" class="submitbutton generate_chart" />-->
+		<?php } ?>
 		</div>
 		</td>
 		</tr>
