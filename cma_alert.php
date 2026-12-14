@@ -12,6 +12,7 @@ if(!isset($_SESSION['public_admin_access'])){
     curl_setopt($curl, CURLOPT_HTTPHEADER, [
         'Content-Type: application/json',
 		'User-Agent: Mozilla/5.0',
+		'Authorization:'.$_SESSION['sess_access_token'],
         'Content-Length: ' . strlen($data)
     ]);
     $result = curl_exec($curl);

@@ -18,7 +18,9 @@ if(!defined('ENV')){
     curl_setopt($curl, CURLOPT_POSTFIELDS, $data);
     curl_setopt($curl, CURLINFO_HEADER_OUT, true);
     curl_setopt($curl, CURLOPT_HTTPHEADER, [
-        'User-Agent: Mozilla/5.0'
+        'Content-Type: application/json',
+		'User-Agent: Mozilla/5.0',
+		'Authorization:'.$_SESSION['sess_access_token']
     ]);
     $result = curl_exec($curl);
    // Debug request headers
