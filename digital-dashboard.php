@@ -983,7 +983,7 @@ $filename_csv = 'Competiscan_Export_'.$currenttime.'_'.date('Y-m-d').'.csv';
         
         <form name="outputForm" id="outputForm" method="post" action="<?php echo $_SERVER['PHP_SELF']; ?>">
             <?php if($num_of_rows <=100000 && $num_of_rows >0) {  ?>
-        <button class="submitbutton myExcel_download"> Export To CSV</button>
+    <button class="submitbutton myExcel_download"> Export To Excel</button>
         <?php } ?>
             <input class="submitbutton" type="submit" name="top_button1" id="top_button1" value="Top" onclick="move_page_top();
                 return false;" /><br/>

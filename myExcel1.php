@@ -1188,7 +1188,7 @@ if ($consumer) {
 		</div>
 		<div>&nbsp;</div>
 		<div>
-			<?php if($num_rec <=10000 && $num_rec >0) {  ?>
+			<?php if($num_rec <=20000 && $num_rec >0) {  ?>
 		<input type="submit" name="submit3" value="Generate Chart for all Records" style="width:280px;margin-bottom:4px;" class="submitbutton" />
 		<!--<input type="button" name="submit3" value="Generate Chart for all Records" style="width:280px;margin-bottom:4px;" class="submitbutton generate_chart" />-->
 		<?php } ?>
