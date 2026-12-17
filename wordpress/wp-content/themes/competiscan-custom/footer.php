@@ -13,11 +13,11 @@
 $competiscan_has_acf   = function_exists( 'get_field' );
 $competiscan_logo      = $competiscan_has_acf ? get_field( 'footer_logo', 'option' ) : '';
 if ( empty( $competiscan_logo ) ) {
-	$competiscan_logo = get_template_directory_uri() . '/assets/images/logo.png';
+  $competiscan_logo = get_template_directory_uri() . '/assets/images/logo.png';
 }
 $competiscan_logo_link = $competiscan_has_acf ? get_field( 'footer_logo_link', 'option' ) : '';
 if ( empty( $competiscan_logo_link ) ) {
-	$competiscan_logo_link = home_url( '/' );
+  $competiscan_logo_link = home_url( '/' );
 }
 $competiscan_address    = $competiscan_has_acf ? get_field( 'footer_address', 'option' ) : '';
 $competiscan_phone      = $competiscan_has_acf ? get_field( 'footer_phone', 'option' ) : '';
@@ -27,16 +27,34 @@ $competiscan_email      = $competiscan_has_acf ? get_field( 'footer_email', 'opt
 // Build the address/phone/email block, including only the pieces that have a value.
 $competiscan_contact = array();
 if ( ! empty( $competiscan_address ) ) {
-	$competiscan_contact[] = nl2br( esc_html( $competiscan_address ) );
+  $competiscan_contact[] = nl2br( esc_html( $competiscan_address ) );
 }
 if ( ! empty( $competiscan_phone ) ) {
-	$competiscan_tel       = ! empty( $competiscan_phone_link ) ? $competiscan_phone_link : $competiscan_phone;
-	$competiscan_tel       = preg_replace( '/[^0-9+]/', '', $competiscan_tel );
-	$competiscan_contact[] = '<a class="footer-tel" href="tel:' . esc_attr( $competiscan_tel ) . '">' . esc_html( $competiscan_phone ) . '</a>';
+  $competiscan_tel       = ! empty( $competiscan_phone_link ) ? $competiscan_phone_link : $competiscan_phone;
+  $competiscan_tel       = preg_replace( '/[^0-9+]/', '', $competiscan_tel );
+  $competiscan_contact[] = '<a class="footer-tel" href="tel:' . esc_attr( $competiscan_tel ) . '">' . esc_html( $competiscan_phone ) . '</a>';
 }
 if ( ! empty( $competiscan_email ) ) {
-	$competiscan_contact[] = '<a href="mailto:' . esc_attr( $competiscan_email ) . '">' . esc_html( $competiscan_email ) . '</a>';
+  $competiscan_contact[] = '<a href="mailto:' . esc_attr( $competiscan_email ) . '">' . esc_html( $competiscan_email ) . '</a>';
 }
+
+// "Book a Meeting" — same behaviour as the hero "See it in action" button: a Calendly
+// (or #learn) URL gets data-cs-calendly, so assets/js/contact.js opens the Calendly
+// popup on the same page; the href stays the booking page as a no-JS fallback.
+$competiscan_meeting_label = $competiscan_has_acf ? trim( (string) get_field( 'footer_meeting_label', 'option' ) ) : '';
+$competiscan_meeting_url   = $competiscan_has_acf ? trim( (string) get_field( 'footer_meeting_url', 'option' ) ) : '';
+if ( '' !== $competiscan_meeting_label && '' !== $competiscan_meeting_url ) {
+  $competiscan_meeting_cal = ( '#learn' === $competiscan_meeting_url || false !== strpos( $competiscan_meeting_url, 'calendly.com' ) );
+  $competiscan_contact[]   = '<a class="footer-meeting" href="' . esc_url( $competiscan_meeting_url ) . '"' . ( $competiscan_meeting_cal ? ' data-cs-calendly' : '' ) . '>' . esc_html( $competiscan_meeting_label ) . '</a>';
+}
+
+// Floating "Schedule a Demo" button (bottom-right, every page). Reuses the exact
+// "Book a Meeting" link above (Site Options -> footer_meeting_url) and the same
+// data-cs-calendly hook, so assets/js/contact.js opens the identical Calendly
+// popup. If that option is empty it falls back to the demo link contact.js
+// already opens — no new Calendly URL is introduced.
+$competiscan_demo_url = '' !== $competiscan_meeting_url ? $competiscan_meeting_url : 'https://calendly.com/competiscan/competiscan-demo';
+$competiscan_demo_cal = ( '#learn' === $competiscan_demo_url || false !== strpos( $competiscan_demo_url, 'calendly.com' ) );
 ?>
 <!-- ============ FOOTER ============ -->
 <footer class="site-footer">
@@ -103,6 +121,10 @@ if ( ! empty( $competiscan_email ) ) {
     </div>
   </div>
 </footer>
+<!-- Floating "Schedule a Demo" CTA — styles: assets/css/contact.css, behaviour: assets/js/contact.js -->
+<a class="cs-demo-fab" href="<?php echo esc_url( $competiscan_demo_url ); ?>"<?php echo $competiscan_demo_cal ? ' data-cs-calendly' : ''; ?>>
+  <span class="cs-demo-fab__label"><?php esc_html_e( 'Schedule a Demo', 'competiscan-custom' ); ?></span>
+</a>
 </main>
 <?php wp_footer(); ?>
 </body>

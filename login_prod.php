@@ -227,7 +227,7 @@ if(isset($_POST['login']) || isset($_SESSION['sess_username'])){
             $username = '';
             $password = '';
         }
-		$cookieArray = array($username,$password,$IPAddress,$_SESSION['sess_userID'],$secretcode,$time);
+		$cookieArray = array($username,$password,$IPAddress,$_SESSION['sess_userID'],$_SESSION['sess_access_token'],$secretcode,$time);
 		$cookieArray = array_map('urlencode',$cookieArray);
 		setcookie('competiscaner',implode(":",$cookieArray),$time+(86400*364),$COOKIEPATH,$COOKIEDOMAIN);
 		

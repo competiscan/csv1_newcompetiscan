@@ -18,7 +18,9 @@ if(!defined('ENV')){
     curl_setopt($curl, CURLOPT_POSTFIELDS, $data);
     curl_setopt($curl, CURLINFO_HEADER_OUT, true);
     curl_setopt($curl, CURLOPT_HTTPHEADER, [
-        'User-Agent: Mozilla/5.0'
+        'Content-Type: application/json',
+		'User-Agent: Mozilla/5.0',
+		'Authorization:'.$_SESSION['sess_access_token']
     ]);
     $result = curl_exec($curl);
    // Debug request headers
@@ -3364,7 +3366,7 @@ $displayArray[$dap][$dai]['value'] .= ">Any</option>";
 foreach($presortedArray as $selvalue=>$seltext) {
 	$displayArray[$dap][$dai]['value'] .= "<option value=\"$selvalue\"";
 	//if($selvalue==$presortedId) {
-        if(in_array($selvalue,$postageId)) {
+        if(in_array($selvalue,$presortedId)) {
 		$displayArray[$dap][$dai]['value'] .= " selected=\"selected\"";
 	}
 	$displayArray[$dap][$dai]['value'] .= ">".htmlspecialchars($seltext)."</option>";

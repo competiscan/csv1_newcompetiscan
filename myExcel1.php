@@ -15,6 +15,7 @@ $basket_id = (isset($_REQUEST['bid'])) ? (int)$_REQUEST['bid'] : 0;
 $page = (isset($_REQUEST['page'])) ? (int)$_REQUEST['page'] : 1;
 $sort = (isset($_REQUEST['sort'])) ? (int)$_REQUEST['sort'] : 0;
 $tid = (isset($_REQUEST['tid'])) ? (int)$_REQUEST['tid'] : 0;
+$num_rec = (isset($_REQUEST['num_rec'])) ? (int)$_REQUEST['num_rec'] : 0;
 // echo "<pre>";
 // print_r($_REQUEST);
 // echo "</pre>";
@@ -684,7 +685,7 @@ if($save_msg!='') {
                 $showArray2[] = array('incentive', 'Incentive');
             }
 
-			require_once('admin/additionalDetails_latest.php');
+			require_once('admin/additionalDetails.php');
 			foreach($addlArray as $o){
 				if((in_array(315,$sectorIDArray) && $o->id==315) || (in_array(90,$sectorIDArray) && ($o->id==178 || $o->id==179)) || (in_array(87,$sectorIDArray) && $o->id==87) || (in_array(6,$sectorIDArray) && $o->id==6) || (in_array(9,$sectorIDArray) && $o->id==9) || (in_array(219,$sectorIDArray) && $o->id==219) || (in_array(266,$sectorIDArray) && $o->id==266) || (in_array(559,$sectorIDArray) && $o->id==266) || (in_array(560,$sectorIDArray) && $o->id==266)){
 					while($o->getNext()){
@@ -1187,8 +1188,10 @@ if ($consumer) {
 		</div>
 		<div>&nbsp;</div>
 		<div>
+			<?php if($num_rec <=10000 && $num_rec >0) {  ?>
 		<input type="submit" name="submit3" value="Generate Chart for all Records" style="width:280px;margin-bottom:4px;" class="submitbutton" />
 		<!--<input type="button" name="submit3" value="Generate Chart for all Records" style="width:280px;margin-bottom:4px;" class="submitbutton generate_chart" />-->
+		<?php } ?>
 		</div>
 		</td>
 		</tr>

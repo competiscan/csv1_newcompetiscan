@@ -1,4 +1,5 @@
 <?php
+phpinfo();die("testing");
 $ALLOW_GROUPS = array(11);
 require_once("../auth_auth.php");
 include 'top.php';
