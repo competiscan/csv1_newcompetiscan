@@ -97,6 +97,12 @@ if(isset($_REQUEST['clear_button']) and $_REQUEST['clear_button']=='Clear Search
           $_REQUEST['edc']="";
           $_SESSION['producttype']="";
           $_REQUEST['producttype']="";
+          $_SESSION['retailmarketer_names']="";
+          $_REQUEST['retailmarketer_names']="";
+          foreach(array('offerrate','renewable','earlyterminationfee','monthlyfee') as $f) {
+          	$_SESSION[$f]="";
+          	$_REQUEST[$f]="";
+          }
           $_REQUEST['entries']="10";
           $_SESSION['dashboard_entries']=10;
           $entries=10;
@@ -106,7 +112,7 @@ if(isset($_REQUEST['clear_button']) and $_REQUEST['clear_button']=='Clear Search
         
 }
 if(isset($_REQUEST['search_button'])) {
-	foreach(array('electricitynaturalgas','term','state','edc','producttype') as $f) {
+	foreach(array('electricitynaturalgas','term','state','edc','producttype','retailmarketer_names','offerrate','renewable','earlyterminationfee','monthlyfee') as $f) {
 		if(empty($_REQUEST[$f])) { $_SESSION[$f]=""; }
 	}
 }
@@ -182,6 +188,46 @@ if (!empty($_REQUEST['producttype'])) {
 
     $producttype = array_values(array_map('intval', $_SESSION['producttype']));
     $posted_retail_data['product_type'] = $producttype;
+}
+
+// Retail marketer: the API filters by marketer name
+$retailmarketer_names = [];
+if (!empty($_REQUEST['retailmarketer_names']) && is_array($_REQUEST['retailmarketer_names'])) {
+    $retailmarketer_names = array_values(array_unique(array_filter(array_map('trim', array_map('strval', $_REQUEST['retailmarketer_names'])), 'strlen')));
+    $_SESSION['retailmarketer_names'] = $retailmarketer_names;
+} elseif (!empty($_SESSION['retailmarketer_names']) && is_array($_SESSION['retailmarketer_names'])) {
+    $retailmarketer_names = $_SESSION['retailmarketer_names'];
+}
+if (!empty($retailmarketer_names)) {
+    $posted_retail_data['retail_marketer'] = $retailmarketer_names;
+}
+
+// Range sliders: posted as "min-max"; only sent to the API when narrowed from the full range
+$range_filters = array(
+    'offerrate'           => array('def'=>array(0,25),  'min'=>'offer_rate_min',        'max'=>'offer_rate_max'),
+    'renewable'           => array('def'=>array(0,100), 'min'=>'renewable_min',         'max'=>'renewable_max'),
+    'earlyterminationfee' => array('def'=>array(0,500), 'min'=>'early_termination_min', 'max'=>'early_termination_max'),
+    'monthlyfee'          => array('def'=>array(0,50),  'min'=>'monthly_fee_min',       'max'=>'monthly_fee_max'),
+);
+$range_values = array();
+foreach ($range_filters as $rf => $cfg) {
+    $range_values[$rf] = $cfg['def'];
+    $raw = '';
+    if (isset($_REQUEST[$rf]) && is_string($_REQUEST[$rf]) && $_REQUEST[$rf] !== '') {
+        $raw = $_REQUEST[$rf];
+        $_SESSION[$rf] = $raw;
+    } elseif (!empty($_SESSION[$rf]) && is_string($_SESSION[$rf])) {
+        $raw = $_SESSION[$rf];
+    }
+    if ($raw !== '' && preg_match('/^(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)$/', $raw, $m)) {
+        $lo = (float)$m[1]; $hi = (float)$m[2];
+        if ($lo > $hi) { $t = $lo; $lo = $hi; $hi = $t; }
+        $range_values[$rf] = array($lo, $hi);
+        if ($lo != $cfg['def'][0] || $hi != $cfg['def'][1]) {
+            $posted_retail_data[$cfg['min']] = $lo;
+            $posted_retail_data[$cfg['max']] = $hi;
+        }
+    }
 }
 $RETAIL_DASHBOARD_UAT="https://api1-uat.competiscan.com/energy-dashboard-client/v1/dashboard-retail-energy-Listing";
 $posted_retail_dasboard_data=json_encode($posted_retail_data,JSON_UNESCAPED_SLASHES);
@@ -376,15 +422,15 @@ $num_of_rows = (int)(isset($response_retail_dashboard_data['total_records']) ? $
       <div><strong>Offer Rate ($)</strong></div>
       <div>
          <div>
-            <div style="float:left;margin-right:15px;width:20px;text-align:right;" id="offerrate-slider-range-min">0.00</div>
+            <div style="float:left;margin-right:15px;width:20px;text-align:right;" id="offerrate-slider-range-min"><?php echo number_format($range_values['offerrate'][0], 2, '.', ''); ?></div>
             <div style="float:left;width:225px;" id="offerrate-slider-range" class="ui-slider ui-slider-horizontal ui-widget ui-widget-content ui-corner-all" aria-disabled="false">
                <div class="ui-slider-range ui-widget-header ui-corner-all" style="left: 0%; width: 100%;"></div>
                <a class="ui-slider-handle ui-state-default ui-corner-all" href="#" style="left: 0%;"></a><a class="ui-slider-handle ui-state-default ui-corner-all" href="#" style="left: 100%;"></a>
             </div>
-            <div style="float:left;margin-left:15px;" id="offerrate-slider-range-max">25.00</div>
+            <div style="float:left;margin-left:15px;" id="offerrate-slider-range-max"><?php echo number_format($range_values['offerrate'][1], 2, '.', ''); ?></div>
             <div style="clear:left;height:1px;"></div>
          </div>
-         <input type="hidden" name="offerrate" id="offerrate" value="">
+         <input type="hidden" name="offerrate" id="offerrate" value="<?php echo ($range_values['offerrate'] != $range_filters['offerrate']['def']) ? htmlspecialchars($range_values['offerrate'][0].'-'.$range_values['offerrate'][1], ENT_QUOTES) : ''; ?>">
       </div>
       <div>&nbsp;</div>
    </div>
@@ -429,15 +475,15 @@ $num_of_rows = (int)(isset($response_retail_dashboard_data['total_records']) ? $
       <div><strong>% Renewable</strong></div>
       <div>
          <div>
-            <div style="float:left;margin-right:15px;width:20px;text-align:right;" id="renewable-slider-range-min">0</div>
+            <div style="float:left;margin-right:15px;width:20px;text-align:right;" id="renewable-slider-range-min"><?php echo $range_values['renewable'][0]; ?></div>
             <div style="float:left;width:225px;" id="renewable-slider-range" class="ui-slider ui-slider-horizontal ui-widget ui-widget-content ui-corner-all" aria-disabled="false">
                <div class="ui-slider-range ui-widget-header ui-corner-all" style="left: 0%; width: 100%;"></div>
                <a class="ui-slider-handle ui-state-default ui-corner-all" href="#" style="left: 0%;"></a><a class="ui-slider-handle ui-state-default ui-corner-all" href="#" style="left: 100%;"></a>
             </div>
-            <div style="float:left;margin-left:15px;" id="renewable-slider-range-max">100</div>
+            <div style="float:left;margin-left:15px;" id="renewable-slider-range-max"><?php echo $range_values['renewable'][1]; ?></div>
             <div style="clear:left;height:1px;"></div>
          </div>
-         <input type="hidden" name="renewable" id="renewable" value="">
+         <input type="hidden" name="renewable" id="renewable" value="<?php echo ($range_values['renewable'] != $range_filters['renewable']['def']) ? htmlspecialchars($range_values['renewable'][0].'-'.$range_values['renewable'][1], ENT_QUOTES) : ''; ?>">
       </div>
       <div>&nbsp;</div>
    </div>
@@ -445,15 +491,15 @@ $num_of_rows = (int)(isset($response_retail_dashboard_data['total_records']) ? $
       <div><strong>Early Termination Fee ($)</strong></div>
       <div>
          <div>
-            <div style="float:left;margin-right:15px;width:20px;text-align:right;" id="earlyterminationfee-slider-range-min">0</div>
+            <div style="float:left;margin-right:15px;width:20px;text-align:right;" id="earlyterminationfee-slider-range-min"><?php echo $range_values['earlyterminationfee'][0]; ?></div>
             <div style="float:left;width:225px;" id="earlyterminationfee-slider-range" class="ui-slider ui-slider-horizontal ui-widget ui-widget-content ui-corner-all" aria-disabled="false">
                <div class="ui-slider-range ui-widget-header ui-corner-all" style="left: 0%; width: 100%;"></div>
                <a class="ui-slider-handle ui-state-default ui-corner-all" href="#" style="left: 0%;"></a><a class="ui-slider-handle ui-state-default ui-corner-all" href="#" style="left: 100%;"></a>
             </div>
-            <div style="float:left;margin-left:15px;" id="earlyterminationfee-slider-range-max">500</div>
+            <div style="float:left;margin-left:15px;" id="earlyterminationfee-slider-range-max"><?php echo $range_values['earlyterminationfee'][1]; ?></div>
             <div style="clear:left;height:1px;"></div>
          </div>
-         <input type="hidden" name="earlyterminationfee" id="earlyterminationfee" value="">
+         <input type="hidden" name="earlyterminationfee" id="earlyterminationfee" value="<?php echo ($range_values['earlyterminationfee'] != $range_filters['earlyterminationfee']['def']) ? htmlspecialchars($range_values['earlyterminationfee'][0].'-'.$range_values['earlyterminationfee'][1], ENT_QUOTES) : ''; ?>">
       </div>
       <div>&nbsp;</div>
    </div>
@@ -461,15 +507,15 @@ $num_of_rows = (int)(isset($response_retail_dashboard_data['total_records']) ? $
       <div><strong>Monthly Fee ($)</strong></div>
       <div>
          <div>
-            <div style="float:left;margin-right:15px;width:20px;text-align:right;" id="monthlyfee-slider-range-min">0</div>
+            <div style="float:left;margin-right:15px;width:20px;text-align:right;" id="monthlyfee-slider-range-min"><?php echo $range_values['monthlyfee'][0]; ?></div>
             <div style="float:left;width:225px;" id="monthlyfee-slider-range" class="ui-slider ui-slider-horizontal ui-widget ui-widget-content ui-corner-all" aria-disabled="false">
                <div class="ui-slider-range ui-widget-header ui-corner-all" style="left: 0%; width: 100%;"></div>
                <a class="ui-slider-handle ui-state-default ui-corner-all" href="#" style="left: 0%;"></a><a class="ui-slider-handle ui-state-default ui-corner-all" href="#" style="left: 100%;"></a>
             </div>
-            <div style="float:left;margin-left:15px;" id="monthlyfee-slider-range-max">50</div>
+            <div style="float:left;margin-left:15px;" id="monthlyfee-slider-range-max"><?php echo $range_values['monthlyfee'][1]; ?></div>
             <div style="clear:left;height:1px;"></div>
          </div>
-         <input type="hidden" name="monthlyfee" id="monthlyfee" value="">
+         <input type="hidden" name="monthlyfee" id="monthlyfee" value="<?php echo ($range_values['monthlyfee'] != $range_filters['monthlyfee']['def']) ? htmlspecialchars($range_values['monthlyfee'][0].'-'.$range_values['monthlyfee'][1], ENT_QUOTES) : ''; ?>">
       </div>
       <div>&nbsp;</div>
    </div>
@@ -657,7 +703,7 @@ $num_of_rows = (int)(isset($response_retail_dashboard_data['total_records']) ? $
          step: 0.01,
          min: 0,
          max: 25,
-         values: [ 0.00, 25.00 ],
+         values: [ <?php echo $range_values['offerrate'][0]; ?>, <?php echo $range_values['offerrate'][1]; ?> ],
          change: function( event, ui ) {
             var step_val = $( "#offerrate-slider-range" ).slider( "option", "step" );
             var val1 = ui.values[ 0 ];
@@ -691,7 +737,7 @@ $num_of_rows = (int)(isset($response_retail_dashboard_data['total_records']) ? $
          step: 1,
          min: 0,
          max: 50,
-         values: [ 0, 50 ],
+         values: [ <?php echo $range_values['monthlyfee'][0]; ?>, <?php echo $range_values['monthlyfee'][1]; ?> ],
          change: function( event, ui ) {
             var step_val = $( "#monthlyfee-slider-range" ).slider( "option", "step" );
             var val1 = ui.values[ 0 ];
@@ -725,7 +771,7 @@ $(function() {
       step: 1,
       min: 0,
       max: 500,
-      values: [ 0, 500 ],
+      values: [ <?php echo $range_values['earlyterminationfee'][0]; ?>, <?php echo $range_values['earlyterminationfee'][1]; ?> ],
       change: function( event, ui ) {
          var step_val = $( "#earlyterminationfee-slider-range" ).slider( "option", "step" );
          var val1 = ui.values[ 0 ];
@@ -759,7 +805,7 @@ $(function() {
          step: 1,
          min: 0,
          max: 100,
-         values: [ 0, 100 ],
+         values: [ <?php echo $range_values['renewable'][0]; ?>, <?php echo $range_values['renewable'][1]; ?> ],
          change: function( event, ui ) {
             var step_val = $( "#renewable-slider-range" ).slider( "option", "step" );
             var val1 = ui.values[ 0 ];
@@ -817,15 +863,27 @@ function show_result_detail(number) {
 
 <script>
 $(document).ready(function(){
+   var retailmarketerPrepopulate = <?php echo json_encode(array_map(function($n){ return array('id'=>$n, 'name'=>$n); }, $retailmarketer_names)); ?>;
+   // The listing API filters retail marketers by name, so submit names (not ids) as retailmarketer_names[]
+   function syncRetailMarketerNames() {
+      $("#searchForm input.rm-name").remove();
+      var tokens = $("#retailmarketer").tokenInput("get");
+      $.each(tokens, function(i, t) {
+         $('<input type="hidden" class="rm-name" name="retailmarketer_names[]">').val(t.name).appendTo("#searchForm");
+      });
+   }
    $("#retailmarketer").tokenInput("ajax-get-retail-dashboard.php", {
       //theme: "facebook",
       preventDuplicates: true,
       hintText: "Search company",
       noResultsText: "No company found",
       searchingText: "Searching...",
-      tokenLimit: 10
-
+      tokenLimit: 10,
+      prePopulate: retailmarketerPrepopulate,
+      onAdd: syncRetailMarketerNames,
+      onDelete: syncRetailMarketerNames
    });
+   syncRetailMarketerNames();
 });
 
 $(".electrical_gas_natural").on("change", function() {
