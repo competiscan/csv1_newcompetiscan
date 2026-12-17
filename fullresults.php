@@ -219,7 +219,7 @@ else {
                     ########################## END ELASTIC SAVE SEARCH#####################
 
                     ob_end_clean();
-                    header("Location: {$_SERVER['PHP_SELF']}?ssid=$ssid&sname=".urlencode($searchName));
+                    header("Location: /fullresults.php?ssid=$ssid&sname=".urlencode($searchName));
                     exit;
             }
             else {
