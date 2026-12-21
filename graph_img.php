@@ -1182,7 +1182,8 @@ function do_graph_img($save_data=false){
 		 * generating a modern .xlsx file through PhpSpreadsheet.
 		 */
 		$autoloadCandidates = array(
-			__DIR__ . '/vendor/autoload.php',
+			dirname(__DIR__) . '/php-libraries/excel/vendor/autoload.php',
+			__DIR__ . '/vendor/autoload.php',	
 			dirname(__DIR__) . '/vendor/autoload.php',
 		);
 		$autoloadLoaded = false;
