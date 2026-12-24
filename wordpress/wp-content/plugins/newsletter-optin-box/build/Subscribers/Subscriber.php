@@ -10,7 +10,6 @@ defined( 'ABSPATH' ) || exit;
  * @version 1.0.0
  */
 class Subscriber extends \Hizzle\Store\Record {
-
 	/**
 	 * Returns the subscriber's full name.
 	 *
@@ -142,17 +141,6 @@ class Subscriber extends \Hizzle\Store\Record {
 	 */
 	public function set_status( $value ) {
 		if ( array_key_exists( $value, noptin_get_subscriber_statuses() ) ) {
-
-			// If unsubscribing, record the activity.
-			if ( $this->object_read && $this->is_active() && 'unsubscribed' === $value ) {
-				$this->record_activity( 'Unsubscribed from the newsletter' );
-			}
-
-			// If subscribing, record the activity.
-			if ( $this->object_read && 'unsubscribed' === $this->get_status() && 'subscribed' === $value ) {
-				$this->record_activity( 'Re-subscribed to the newsletter' );
-			}
-
 			$this->set_prop( 'status', $value );
 		}
 	}
@@ -260,7 +248,6 @@ class Subscriber extends \Hizzle\Store\Record {
 		// If the subscriber is confirmed, set the status to subscribed.
 		if ( $value && $this->object_read && $this->exists() && 'subscribed' !== $this->get_status() ) {
 			$this->set_status( 'subscribed' );
-			$this->record_activity( 'Confirmed email address' );
 		}
 	}
 
@@ -373,6 +360,103 @@ class Subscriber extends \Hizzle\Store\Record {
 		}
 
 		$this->set_activity( $activities );
+	}
+
+	/**
+	 * Backfills lifecycle logs from legacy activity without running a site-wide migration.
+	 *
+	 * Legacy activity is retained until the activity reader and live writers are switched.
+	 * Subscribers who are subscribed/unsubscribed or have recorded active history receive
+	 * an initial activation at confirmation time, falling back to their creation date.
+	 *
+	 * @return int[]|\WP_Error Lifecycle log IDs, or an error if backfilling failed.
+	 */
+	public function migrate_activity() {
+		if ( ! $this->exists() || ! is_email( $this->get_email() ) ) {
+			return new \WP_Error( 'noptin_invalid_subscriber', 'A saved subscriber with a valid email is required.' );
+		}
+
+		$events       = array();
+		$confirmation = null;
+		foreach ( $this->get_activity() as $entry ) {
+			if ( ! is_array( $entry ) || empty( $entry['time'] ) || ! is_numeric( $entry['time'] ) || (int) $entry['time'] <= 0 ) {
+				continue;
+			}
+
+			$timestamp = (int) $entry['time'];
+			$content   = $entry['content'] ?? '';
+			if ( 'Confirmed email address' === $content ) {
+				$confirmation = null === $confirmation ? $timestamp : min( $confirmation, $timestamp );
+				$events[]     = array( 'subscriber_activated', $timestamp );
+			} elseif ( 'Unsubscribed from the newsletter' === $content ) {
+				$events[] = array( 'subscriber_deactivated', $timestamp );
+			} elseif ( 'Re-subscribed to the newsletter' === $content ) {
+				$events[] = array( 'subscriber_activated', $timestamp );
+			}
+		}
+
+		if ( empty( $events ) && ! in_array( $this->get_status(), array( 'subscribed', 'unsubscribed' ), true ) ) {
+			return array();
+		}
+
+		$created = $this->get_date_created();
+		$initial = $confirmation ?? ( $created instanceof \DateTimeInterface ? $created->getTimestamp() : null );
+		if ( ! $initial ) {
+			return new \WP_Error( 'noptin_missing_subscriber_date', 'The subscriber has no valid activation or creation date.' );
+		}
+		array_unshift( $events, array( 'subscriber_activated', $initial ) );
+
+		$ids = array();
+		foreach ( $events as list( $activity, $timestamp ) ) {
+			$id = $this->migrate_activity_log( $activity, $timestamp );
+			if ( is_wp_error( $id ) ) {
+				return $id;
+			}
+			$ids[] = $id;
+		}
+
+		return array_values( array_unique( $ids ) );
+	}
+
+	/**
+	 * Reuses a matching lifecycle log or creates it with its original UTC instant.
+	 *
+	 * @param string $activity Lifecycle event name.
+	 * @param int    $timestamp Original Unix timestamp.
+	 * @return int|\WP_Error Existing or created log ID, or a persistence error.
+	 */
+	private function migrate_activity_log( $activity, $timestamp ) {
+		$existing = \Hizzle\Noptin\Emails\Logs\Main::query(
+			array(
+				'email'        => $this->get_email(),
+				'campaign_id'  => 0,
+				'activity'     => $activity,
+				'date_created' => $timestamp,
+				'per_page'     => 1,
+			)
+		);
+
+		if ( is_wp_error( $existing ) ) {
+			return $existing;
+		}
+
+		if ( ! empty( $existing ) ) {
+			return reset( $existing )->get_id();
+		}
+
+		// Main::create() uses the current time; set the historical date before insertion.
+		$log = \Hizzle\Noptin\Emails\Logs\Main::get( 0 );
+		$log->set_props(
+			array(
+				'email'        => $this->get_email(),
+				'campaign_id'  => 0,
+				'activity'     => $activity,
+				'date_created' => $timestamp,
+			)
+		);
+
+		$id = $log->save();
+		return $id ? $id : new \WP_Error( 'noptin_activity_migration_failed', 'The subscriber activity log could not be saved.' );
 	}
 
 	/**
@@ -561,7 +645,7 @@ class Subscriber extends \Hizzle\Store\Record {
 	public function get_manage_preferences_url() {
 		$url = get_noptin_option( 'manage_preferences_url' );
 
-		if ( empty( $url ) || get_noptin_action_url( 'manage_preferences' ) === $url ) {
+		if ( empty( $url ) || noptin_is_default_manage_preferences_url( $url ) ) {
 			$url = get_noptin_action_url(
 				'manage_preferences',
 				noptin_encrypt(
@@ -657,6 +741,11 @@ class Subscriber extends \Hizzle\Store\Record {
 			);
 		}
 
+		// Block new subscribers and email changes that use a denied domain.
+		if ( ( ! $this->get_id() || array_key_exists( 'email', $this->changes ) ) && noptin_is_email_domain_blocked( $this->get_email() ) ) {
+			return new \WP_Error( 'blocked_email_domain', 'This email address is not allowed.' );
+		}
+
 		// If we're creating, make sure the email doesn't already exist.
 		if ( ! $this->get_id() ) {
 			$subscriber = get_noptin_subscriber_id_by_email( $this->get_email() );
@@ -675,8 +764,9 @@ class Subscriber extends \Hizzle\Store\Record {
 
 		// Prevent blocked subscribers from being saved.
 		$current_status = $this->data['status'] ?? '';
-		if ( 'blocked' === $current_status && array_key_exists( 'status', $this->changes ) && ! current_user_can_manage_noptin() ) {
-			unset( $this->changes['status'] );
+		if ( 'blocked' === $current_status && array_key_exists( 'status', $this->changes ) && ! current_user_can( get_noptin_collection_capability( 'subscribers' ) ) ) {
+			// Reject the notification along with the edit so blocked subscribers cannot appear activated.
+			unset( $this->changes['status'], $this->enum_transition['status'] );
 		}
 
 		return parent::save();
@@ -725,11 +815,28 @@ class Subscriber extends \Hizzle\Store\Record {
 	public function get_hizzlewp_actions() {
 		$actions = parent::get_hizzlewp_actions();
 
+		// Reuse record actions so the activity dashboard is available without changing the tab renderer.
+		if ( $this->exists() && $this->get_email() && current_user_can_manage_noptin() ) {
+			$actions[] = array(
+				'id'        => 'view_activity_dashboard',
+				'text'      => 'View activity dashboard',
+				'href'      => add_query_arg(
+					array(
+						'page'         => 'noptin',
+						'noptin_email' => rawurlencode( $this->get_email() ),
+					),
+					admin_url( 'admin.php' )
+				),
+				'icon'      => 'chart-area',
+				'isPrimary' => true,
+			);
+		}
+
 		// Manage Preferences URL.
 		$actions[] = array(
 			'id'    => 'manage_preferences_url',
 			'type'  => 'copy',
-			'text'  => __( 'Manage Preferences URL', 'newsletter-optin-box' ),
+			'text'  => 'Copy manage preferences URL',
 			'value' => $this->get_manage_preferences_url(),
 			'icon'  => 'admin-customizer',
 		);
@@ -760,7 +867,7 @@ class Subscriber extends \Hizzle\Store\Record {
 			$actions[] = array(
 				'id'    => 'unsubscribe_url',
 				'type'  => 'copy',
-				'text'  => __( 'Unsubscribe URL', 'newsletter-optin-box' ),
+				'text'  => 'Copy unsubscribe URL',
 				'value' => $this->get_unsubscribe_url(),
 				'icon'  => 'minus',
 			);
@@ -768,7 +875,7 @@ class Subscriber extends \Hizzle\Store\Record {
 			$actions[] = array(
 				'id'    => 'resubscribe_url',
 				'type'  => 'copy',
-				'text'  => __( 'Resubscribe URL', 'newsletter-optin-box' ),
+				'text'  => 'Copy resubscribe URL',
 				'value' => $this->get_resubscribe_url(),
 				'icon'  => 'plus',
 			);
@@ -787,7 +894,7 @@ class Subscriber extends \Hizzle\Store\Record {
 			$actions[] = array(
 				'id'    => 'email_confirmation_url',
 				'type'  => 'copy',
-				'text'  => __( 'Email Confirmation URL', 'newsletter-optin-box' ),
+				'text'  => 'Copy email confirmation URL',
 				'value' => $this->get_confirm_subscription_url(),
 				'icon'  => 'email-alt',
 			);
@@ -1019,12 +1126,23 @@ class Subscriber extends \Hizzle\Store\Record {
 	public function delete( $force_delete = false ) {
 
 		$email = $this->get_email();
-		if ( true === parent::delete( $force_delete ) && is_string( $email ) && is_email( $email ) ) {
-			// Delete email logs.
-			noptin()->db()->delete_where( array( 'email' => $email ), 'email_logs' );
-
-			// Delete tasks.
-			noptin()->db()->delete_where( array( 'subject' => $email ), 'tasks' );
+		$result = parent::delete( $force_delete );
+		if ( true === $result && is_string( $email ) && is_email( $email ) ) {
+			// Delete only associated records. delete_where() can TRUNCATE an empty
+			// collection and commit unrelated in-flight writes on the same connection.
+			foreach ( array( 'email_logs' => array( 'email' => $email ), 'tasks' => array( 'subject' => $email ) ) as $collection => $query ) {
+				$records = noptin()->db()->query( $collection, $query );
+				if ( is_wp_error( $records ) ) {
+					return $records;
+				}
+				foreach ( $records as $record ) {
+					$deleted = $record->delete( true );
+					if ( is_wp_error( $deleted ) ) {
+						return $deleted;
+					}
+				}
+			}
 		}
+		return $result;
 	}
 }

@@ -15,6 +15,10 @@ defined( 'ABSPATH' ) || exit;
  *
  */
 class Main {
+
+	const AUTOMATION_PARENT_TASK = 'automation_parent_task_id';
+	const AUTOMATION_CONTEXT     = 'automation_task_context';
+
 	/**
 	 * Action IDs whose tasks should wait for subscriber confirmation when double opt-in is enabled.
 	 *
@@ -84,6 +88,7 @@ class Main {
 		add_action( 'wp_ajax_nopriv_' . $this->cron_hook, array( $this, 'maybe_handle_rescheduled' ) );
 
 		add_filter( 'noptin_db_schema', array( __CLASS__, 'add_tasks_table' ) );
+		Run_History::init();
 		add_filter( 'hizzle_rest_noptin_tasks_collection_js_params', array( __CLASS__, 'filter_tasks_collection_js_params' ) );
 		add_filter( 'hizzle_rest_noptin_tasks_record_tabs', array( __CLASS__, 'add_record_tabs' ), 1000 );
 		add_action( 'shutdown', array( __CLASS__, 'handle_unexpected_shutdown' ) );
@@ -96,6 +101,7 @@ class Main {
 
 		if ( is_admin() ) {
 			add_filter( 'get_noptin_admin_tools', array( __CLASS__, 'filter_admin_tools' ) );
+			add_action( 'noptin_purge_old_tasks', array( __CLASS__, 'purge_old_tasks' ) );
 			add_action( 'admin_menu', array( __CLASS__, 'tasks_menu' ), 100 );
 			add_action( 'admin_head', array( __CLASS__, 'hide_tasks_menu' ), 0 );
 		}
@@ -184,7 +190,28 @@ class Main {
 		$result = wp_schedule_event( $run_at, 'every_minute', $this->cron_hook, array(), true );
 
 		if ( is_wp_error( $result ) ) {
-			log_noptin_message( 'Failed to schedule task runner cron event: ' . $result->get_error_message() );
+			global $wpdb;
+			// Preserve the write error before checking the schedule performs another query.
+			$database_error = $wpdb->last_error;
+			$error_code     = $result->get_error_code();
+			$error_message  = $result->get_error_message();
+
+			// Another request may have saved the event while this request held stale options.
+			wp_cache_delete( 'cron', 'options' );
+			wp_cache_delete( 'alloptions', 'options' );
+			$event = wp_get_scheduled_event( $this->cron_hook, array() );
+			if ( $event && 'every_minute' === $event->schedule && abs( $event->timestamp - $run_at ) <= MINUTE_IN_SECONDS ) {
+				return;
+			}
+
+			log_noptin_message(
+				sprintf(
+					'Failed to schedule task runner cron event [%s]: %s Database error: %s',
+					$error_code,
+					$error_message,
+					$database_error ?: 'none reported'
+				)
+			);
 		}
 	}
 
@@ -223,7 +250,6 @@ class Main {
 
 			$this->process_task( $task );
 			++$this->processed_tasks;
-
 		} while ( ! $this->batch_limits_exceeded() );
 
 		$this->unlock_process();
@@ -243,31 +269,43 @@ class Main {
 	protected function lock_process() {
 		$lock_duration = apply_filters( $this->cron_hook . '_queue_lock_time', 60 );
 		$option_name   = $this->cron_hook . '_process_lock';
-		$token         = wp_generate_uuid4();
-		$lock          = array(
+		$missing       = new \stdClass();
+		$existing      = get_option( $option_name, $missing );
+
+		if ( $this->is_valid_process_lock( $existing ) ) {
+			return false;
+		}
+
+		if ( $missing !== $existing ) {
+			$this->delete_process_lock( $existing );
+		}
+
+		$token = wp_generate_uuid4();
+		$lock  = array(
 			'token'   => $token,
 			'expires' => time() + max( 1, (int) $lock_duration ),
 		);
 
-		// add_option() is atomic because option names are unique.
-		if ( ! add_option( $option_name, $lock, '', false ) ) {
-			$existing_lock = get_option( $option_name );
-			if ( ! is_array( $existing_lock ) || empty( $existing_lock['expires'] ) || (int) $existing_lock['expires'] <= time() ) {
-				global $wpdb;
-				$wpdb->query(
-					$wpdb->prepare(
-						"DELETE FROM {$wpdb->options} WHERE option_name = %s AND option_value = %s",
-						$option_name,
-						maybe_serialize( $existing_lock )
-					)
-				);
-				wp_cache_delete( $option_name, 'options' );
-				if ( ! add_option( $option_name, $lock, '', false ) ) {
-					return false;
-				}
-			} else {
-				return false;
-			}
+		global $wpdb;
+		// A plain insert cannot overwrite a lock created after our cached miss.
+		$suppressed = $wpdb->suppress_errors();
+		try {
+			$inserted = $wpdb->insert(
+				$wpdb->options,
+				array(
+					'option_name'  => $option_name,
+					'option_value' => maybe_serialize( $lock ),
+					'autoload'     => 'no',
+				),
+				array( '%s', '%s', '%s' )
+			);
+		} finally {
+			$wpdb->suppress_errors( $suppressed );
+			$this->clear_process_lock_cache();
+		}
+
+		if ( 1 !== $inserted ) {
+			return false;
 		}
 
 		$this->process_lock_token = $token;
@@ -278,14 +316,51 @@ class Main {
 	 * Unlock the process.
 	 */
 	protected function unlock_process() {
-		$option_name = $this->cron_hook . '_process_lock';
-		$lock        = get_option( $option_name );
-
-		if ( is_array( $lock ) && ! empty( $lock['token'] ) && ! empty( $this->process_lock_token ) && hash_equals( (string) $lock['token'], $this->process_lock_token ) ) {
-			delete_option( $option_name );
+		$token                    = $this->process_lock_token;
+		$this->process_lock_token = '';
+		if ( '' === $token ) {
+			return;
 		}
 
-		$this->process_lock_token = '';
+		$lock = get_option( $this->cron_hook . '_process_lock' );
+		if ( is_array( $lock ) && isset( $lock['token'] ) && $token === $lock['token'] ) {
+			$this->delete_process_lock( $lock );
+		}
+	}
+
+	/**
+	 * Delete only the inspected lease, preserving concurrent replacement locks.
+	 *
+	 * @param mixed $lock Stored lock value.
+	 */
+	private function delete_process_lock( $lock ) {
+		global $wpdb;
+		$wpdb->delete(
+			$wpdb->options,
+			array(
+				'option_name'  => $this->cron_hook . '_process_lock',
+				'option_value' => (string) maybe_serialize( $lock ),
+			),
+			array( '%s', '%s' )
+		);
+		$this->clear_process_lock_cache();
+	}
+
+	/** Refresh cached options after lease writes, including concurrent replacements. */
+	private function clear_process_lock_cache() {
+		wp_cache_delete( $this->cron_hook . '_process_lock', 'options' );
+		wp_cache_delete( 'alloptions', 'options' );
+		wp_cache_delete( 'notoptions', 'options' );
+	}
+
+	/**
+	 * Check the current array lease without coercing malformed option values.
+	 *
+	 * @param mixed $lock Stored lock value.
+	 * @return bool Whether the runner lock is live.
+	 */
+	private function is_valid_process_lock( $lock ) {
+		return is_array( $lock ) && ! empty( $lock['token'] ) && is_string( $lock['token'] ) && isset( $lock['expires'] ) && is_int( $lock['expires'] ) && $lock['expires'] > time();
 	}
 
 	/**
@@ -388,7 +463,7 @@ class Main {
 			array(
 				'status'                => 'pending',
 				'number'                => 1,
-				'date_scheduled_before' => current_time( 'Y-m-d H:i:s' ),
+				'date_scheduled_before' => noptin_get_query_date( time() ),
 			)
 		);
 
@@ -486,6 +561,13 @@ class Main {
 	public static function retry_task( $task, $after = HOUR_IN_SECONDS ) {
 
 		$new_task = $task->clone();
+		if ( 'noptin_run_automation_rule' === $task->get_hook() ) {
+			$new_task->set_retry_of( $task->get_retry_of() ?: $task->get_id() );
+			$new_task->set_history_parent_id( $task->get_id() );
+			$new_task->remove_meta( 'after_loop' );
+			$new_task->remove_meta( 'iteration' );
+		}
+
 		$new_task->set_status( 'pending' );
 		$new_task->set_date_scheduled( time() + $after );
 		$new_task->add_log( "Task was retried from task {$task->get_id()}" );
@@ -549,6 +631,7 @@ class Main {
 	 *    - args: An array of arguments to pass when running the task.
 	 *    - subject: The task subject.
 	 *    - primary_id: The primary ID.
+	 *    - parent_id: The root automation task ID for a follow-up task.
 	 *    - secondary_id: The secondary ID.
 	 *    - lookup_key: An optional lookup key.
 	 *    - date_scheduled: The date scheduled.
@@ -594,6 +677,13 @@ class Main {
 		}
 
 		// Set task properties.
+		if ( Run_History::HOOK === $args['hook'] && empty( $args['metadata']['action_id'] ) && ! empty( $args['primary_id'] ) ) {
+			$rule = noptin_get_automation_rule( $args['primary_id'] );
+			if ( ! is_wp_error( $rule ) && $rule->exists() ) {
+				$args['metadata']['action_id'] = $rule->get_action_id();
+			}
+		}
+
 		$task->set_props( $args );
 
 		$result = $task->save();
@@ -649,8 +739,18 @@ class Main {
 		$status = 'pending';
 		$email  = $trigger->get_subject_email( $subject, $rule, $args );
 
+		$metadata  = array();
+		$parent_id = absint( $args[ self::AUTOMATION_PARENT_TASK ] ?? 0 ) ?: null;
+		$history   = $args[ self::AUTOMATION_CONTEXT ] ?? array();
+		unset( $args[ self::AUTOMATION_PARENT_TASK ], $args[ self::AUTOMATION_CONTEXT ] );
+		$history_parent_id = absint( $history['parent'] ?? 0 ) ?: null;
+		unset( $history['parent'], $history['scope_parent'] );
+		$metadata = array( 'action_id' => $rule->get_action_id() ) + array_intersect_key( $history, array_flip( array( 'after_loop', 'iteration' ) ) );
+
 		$deferred_recipient = self::get_deferred_automation_rule_recipient( $email, $rule, $args );
 		if ( $deferred_recipient ) {
+			$metadata['deferred_recipient'] = $deferred_recipient;
+
 			$status = 'manual';
 			$delay  = 0;
 		}
@@ -669,17 +769,24 @@ class Main {
 		// Create the task.
 		$task = self::create(
 			array(
-				'hook'           => 'noptin_run_automation_rule',
-				'args'           => $serialized_args,
-				'date_scheduled' => time() + ( $delay ? $delay : - MINUTE_IN_SECONDS ), // If no delay, set to expire 1 minute ago so it runs immediately.
-				'subject'        => $email,
-				'status'         => $status,
-				'primary_id'     => $rule->get_id(),
-				'secondary_id'   => $args['automation_rule_secondary_id'] ?? $rule->get_action_id(),
-				'lookup_key'     => $args['automation_rule_lookup_key'] ?? $trigger->get_id(),
-				'metadata'       => $deferred_recipient ? array( 'deferred_recipient' => $deferred_recipient ) : array(),
+				'hook'              => 'noptin_run_automation_rule',
+				'args'              => $serialized_args,
+				'date_scheduled'    => time() + ( $delay ? $delay : - MINUTE_IN_SECONDS ), // If no delay, set to expire 1 minute ago so it runs immediately.
+				'subject'           => $email,
+				'status'            => $status,
+				'primary_id'        => $rule->get_id(),
+				'parent_id'         => $parent_id,
+				'history_parent_id' => $history_parent_id,
+				'secondary_id'      => $args['automation_rule_secondary_id'] ?? null,
+				'lookup_key'        => $args['automation_rule_lookup_key'] ?? $trigger->get_id(),
+				'metadata'          => $metadata,
 			)
 		);
+
+		$run_in_foreground = defined( 'NOPTIN_ENABLE_FOREGROUND_AUTOMATION_RULES' ) && NOPTIN_ENABLE_FOREGROUND_AUTOMATION_RULES;
+		if ( $run_in_foreground && 0 === $delay && $task instanceof Task && 'pending' === $task->get_status() ) {
+			$task->process();
+		}
 
 		if ( $task instanceof Task && 'failed' === $task->get_status() ) {
 			$log = $task->get_last_log();
@@ -761,7 +868,7 @@ class Main {
 
 		// Optional since in seconds.
 		if ( ! empty( $args['since'] ) ) {
-			$query['date_created_after'] = gmdate( 'Y-m-d H:i:s', time() + (int) ( get_option( 'gmt_offset' ) * HOUR_IN_SECONDS ) - (int) $args['since'] );
+			$query['date_created_after'] = noptin_get_query_date( time() - (int) $args['since'] );
 		}
 
 		$cache_key = md5( wp_json_encode( $query ) );
@@ -820,19 +927,32 @@ class Main {
 	}
 
 	public static function delete_old_tasks() {
-		$lifespan = apply_filters( 'noptin_tasks_retention_period', 3 * MONTH_IN_SECONDS );
+		global $wpdb;
 
-		/** @var Task[] $tasks */
-		$tasks = self::query(
-			array(
-				'status'               => array( 'complete', 'canceled' ),
-				'number'               => static::get_batch_size(),
-				'date_modified_before' => gmdate( 'Y-m-d H:i:s', time() + (int) ( get_option( 'gmt_offset' ) * HOUR_IN_SECONDS ) - (int) $lifespan ),
+		$lifespan = apply_filters( 'noptin_tasks_retention_period', 3 * MONTH_IN_SECONDS );
+		$table    = $wpdb->prefix . 'noptin_tasks';
+
+		// Keep the root visible while any of its steps are still retained.
+		$ids = $wpdb->get_col(
+			$wpdb->prepare(
+				"SELECT task.id FROM %i task
+				WHERE task.status IN ('complete', 'canceled') AND task.date_modified < %s
+				AND NOT EXISTS (SELECT 1 FROM %i child WHERE child.parent_id = task.id)
+				AND NOT EXISTS (SELECT 1 FROM %i child WHERE child.history_parent_id = task.id)
+				ORDER BY task.id DESC LIMIT %d",
+				$table,
+				gmdate( 'Y-m-d H:i:s', time() - (int) $lifespan ),
+				$table,
+				$table,
+				static::get_batch_size()
 			)
 		);
 
-		foreach ( $tasks as $task ) {
-			$task->delete();
+		foreach ( $ids as $id ) {
+			$task = self::get( (int) $id );
+			if ( $task->exists() ) {
+				$task->delete();
+			}
 		}
 	}
 
@@ -853,7 +973,7 @@ class Main {
 			array(
 				'status'               => 'running',
 				'number'               => static::get_batch_size(),
-				'date_modified_before' => gmdate( 'Y-m-d H:i:s', time() + (int) ( get_option( 'gmt_offset' ) * HOUR_IN_SECONDS ) - (int) $timeout ),
+				'date_modified_before' => noptin_get_query_date( time() - (int) $timeout ),
 			)
 		);
 
@@ -889,15 +1009,110 @@ class Main {
 	 * @return array
 	 */
 	public static function filter_admin_tools( $tools ) {
-
 		$tools['scheduled_tasks'] = array(
-			'name'   => __( 'Scheduled Tasks', 'newsletter-optin-box' ),
-			'button' => __( 'View', 'newsletter-optin-box' ),
-			'desc'   => __( 'View a list of scheduled tasks.', 'newsletter-optin-box' ),
-			'url'    => add_query_arg( 'page', 'noptin-tasks', admin_url( 'admin.php' ) ),
+			'type'        => 'link',
+			'title'       => __( 'Scheduled Tasks', 'newsletter-optin-box' ),
+			'description' => __( 'View a list of scheduled tasks.', 'newsletter-optin-box' ),
+			'icon'        => 'clock',
+			'button'      => array( 'text' => __( 'View', 'newsletter-optin-box' ) ),
+			'url'         => add_query_arg( 'page', 'noptin-tasks', admin_url( 'admin.php' ) ),
+		);
+
+		$tools['purge_old_tasks'] = array(
+			'type'          => 'form',
+			'title'         => __( 'Purge Old Tasks', 'newsletter-optin-box' ),
+			'description'   => __( 'Permanently delete tasks older than a specified number of days.', 'newsletter-optin-box' ),
+			'icon'          => 'trash',
+			'ajax_action'   => 'noptin_purge_old_tasks',
+			'button'        => array( 'text' => __( 'Configure purge', 'newsletter-optin-box' ) ),
+			'submit_button' => array(
+				'text'          => __( 'Purge tasks', 'newsletter-optin-box' ),
+				'variant'       => 'primary',
+				'isDestructive' => true,
+			),
+			'confirm'       => __( 'Permanently delete all matching tasks? This cannot be undone.', 'newsletter-optin-box' ),
+			'form_fields'   => array(
+				'days'     => array(
+					'el'               => 'input',
+					'type'             => 'number',
+					'label'            => __( 'Older than', 'newsletter-optin-box' ),
+					'description'      => __( 'Delete tasks last modified more than this many days ago.', 'newsletter-optin-box' ),
+					'default'          => 30,
+					'customAttributes' => array(
+						'min'      => 1,
+						'required' => true,
+					),
+				),
+				'statuses' => array(
+					'el'          => 'select',
+					'label'       => __( 'Statuses', 'newsletter-optin-box' ),
+					'description' => __( 'Only tasks with the selected statuses will be deleted.', 'newsletter-optin-box' ),
+					'options'     => self::get_terminal_statuses(),
+					'multiple'    => true,
+					'default'     => array( 'complete', 'canceled' ),
+				),
+			),
 		);
 
 		return $tools;
+	}
+
+	/**
+	 * Permanently deletes old tasks with selected statuses.
+	 *
+	 * @param array $args Sanitized tool values.
+	 */
+	public static function purge_old_tasks( $args ) {
+		$days     = isset( $args['days'] ) ? absint( $args['days'] ) : 0;
+		$statuses = isset( $args['statuses'] ) ? (array) $args['statuses'] : array();
+		$statuses = array_values( array_intersect( array_keys( self::get_terminal_statuses() ), $statuses ) );
+
+		if ( empty( $days ) ) {
+			\Hizzle\Noptin\Admin\Tools::send_response( false, 'Enter a valid number of days.' );
+		}
+
+		if ( empty( $statuses ) ) {
+			\Hizzle\Noptin\Admin\Tools::send_response( false, 'Select at least one task status.' );
+		}
+
+		$query = array(
+			'status'               => $statuses,
+			'date_modified_before' => noptin_get_query_date( time() - ( $days * DAY_IN_SECONDS ) ),
+		);
+		$count = self::query( $query, 'count' );
+
+		if ( is_wp_error( $count ) ) {
+			\Hizzle\Noptin\Admin\Tools::send_response( false, $count->get_error_message() );
+		}
+
+		if ( empty( $count ) ) {
+			\Hizzle\Noptin\Admin\Tools::send_response( true, 'No matching tasks were found.' );
+		}
+
+		if ( ! noptin()->db()->delete_where( $query, 'tasks' ) ) {
+			\Hizzle\Noptin\Admin\Tools::send_response( false, 'The matching tasks could not be deleted.' );
+		}
+
+		\Hizzle\Noptin\Admin\Tools::send_response(
+			true,
+			sprintf(
+				/* translators: %d: Number of deleted tasks. */
+				_n( 'Deleted %d task.', 'Deleted %d tasks.', $count, 'newsletter-optin-box' ),
+				$count
+			)
+		);
+	}
+
+	/**
+	 * Returns statuses for tasks that are no longer active.
+	 *
+	 * @return array
+	 */
+	private static function get_terminal_statuses() {
+		return array_intersect_key(
+			self::get_statuses(),
+			array_flip( array( 'complete', 'failed', 'canceled' ) )
+		);
 	}
 
 	/**
@@ -914,6 +1129,11 @@ class Main {
 
 				// Tasks.
 				'tasks' => array(
+					'hidden'        => array( 'id', 'args_hash', 'date_modified', 'parent_id', 'history_parent_id', 'retry_of' ),
+					'capabilities'  => array(
+						'create' => 'manage_options',
+						'edit'   => 'manage_options',
+					),
 					'object'        => '\Hizzle\Noptin\Tasks\Task',
 					'singular_name' => 'task',
 					'labels'        => array(
@@ -931,7 +1151,7 @@ class Main {
 					),
 					'props'         => array(
 
-						'id'             => array(
+						'id'                => array(
 							'type'        => 'BIGINT',
 							'length'      => 20,
 							'nullable'    => false,
@@ -940,35 +1160,35 @@ class Main {
 							'extra'       => 'AUTO_INCREMENT',
 						),
 
-						'hook'           => array(
+						'hook'              => array(
 							'type'        => 'VARCHAR',
 							'length'      => 191,
 							'nullable'    => false,
 							'description' => __( 'The hook ID.', 'newsletter-optin-box' ),
 						),
 
-						'subject'        => array(
+						'subject'           => array(
 							'type'        => 'VARCHAR',
 							'length'      => 191,
 							'nullable'    => true,
 							'description' => __( 'The subject ID, email, etc.', 'newsletter-optin-box' ),
 						),
 
-						'primary_id'     => array(
+						'primary_id'        => array(
 							'type'        => 'BIGINT',
 							'length'      => 20,
 							'nullable'    => true,
 							'description' => 'Primary identifier for this resource.',
 						),
 
-						'secondary_id'   => array(
+						'secondary_id'      => array(
 							'type'        => 'BIGINT',
 							'length'      => 20,
 							'nullable'    => true,
 							'description' => 'Secondary identifier for this resource.',
 						),
 
-						'status'         => array(
+						'status'            => array(
 							'type'        => 'VARCHAR',
 							'length'      => 20,
 							'nullable'    => false,
@@ -977,49 +1197,94 @@ class Main {
 							'default'     => 'pending',
 						),
 
-						'lookup_key'     => array(
+						'lookup_key'        => array(
 							'type'        => 'VARCHAR',
 							'length'      => 191,
 							'nullable'    => true,
 							'description' => 'The lookup key.',
 						),
 
-						'args'           => array(
+						'args'              => array(
 							'type'        => 'TEXT',
 							'description' => __( 'The args to pass to the hook.', 'newsletter-optin-box' ),
 						),
 
-						'args_hash'      => array(
+						'args_hash'         => array(
 							'type'        => 'VARCHAR',
 							'length'      => 32,
 							'nullable'    => false,
 							'description' => __( 'The args hash.', 'newsletter-optin-box' ),
 						),
 
-						'date_created'   => array(
+						'date_created'      => array(
 							'type'        => 'DATETIME',
 							'nullable'    => false,
 							'description' => 'Creation date',
 							'readonly'    => true,
 						),
 
-						'date_modified'  => array(
+						'date_modified'     => array(
 							'type'        => 'DATETIME',
 							'nullable'    => false,
 							'description' => 'Last modification date',
 							'readonly'    => true,
 						),
 
-						'date_scheduled' => array(
+						'date_scheduled'    => array(
 							'type'        => 'DATETIME',
 							'nullable'    => false,
 							'description' => __( 'Scheduled date', 'newsletter-optin-box' ),
 						),
 
-						'metadata'       => array(
+						'metadata'          => array(
 							'type'        => 'TEXT',
 							'description' => 'A key value array of additional metadata about the task',
 						),
+
+						'parent_id'         => array(
+							'type'        => 'BIGINT',
+							'length'      => 20,
+							'nullable'    => true,
+							'default'     => null,
+							'description' => 'Root automation task ID, or NULL for a root task.',
+						),
+
+						'retry_of'          => array(
+							'type'        => 'BIGINT',
+							'length'      => 20,
+							'nullable'    => true,
+							'default'     => null,
+							'description' => 'Original task ID for retries.',
+							'readonly'    => true,
+						),
+						'run_status'        => array(
+							'type'              => 'VARCHAR',
+							'description'       => 'Combined automation run status. Returns null outside edit context.',
+							'is_dynamic'        => true,
+							'readonly'          => true,
+							'extra_rest_schema' => array(
+								'context' => array( 'edit' ),
+							),
+						),
+						'loop_iterations'   => array(
+							'type'              => 'TEXT',
+							'description'       => 'Recorded iteration task IDs and labels. Only populated for loop tasks in edit context.',
+							'is_dynamic'        => true,
+							'readonly'          => true,
+							'extra_rest_schema' => array(
+								'context'              => array( 'edit' ),
+								'type'                 => array( 'object', 'null' ),
+								'additionalProperties' => array( 'type' => 'string' ),
+							),
+						),
+						'history_parent_id' => array(
+							'type'        => 'BIGINT',
+							'length'      => 20,
+							'nullable'    => true,
+							'default'     => null,
+							'description' => 'Immediate parent in recorded automation history.',
+						),
+
 					),
 
 					'keys'          => array(
@@ -1031,6 +1296,10 @@ class Main {
 						'lookup_key'     => array( 'lookup_key' ),
 						'date_scheduled' => array( 'date_scheduled' ),
 						'hook'           => array( 'hook' ),
+						'run_roots'      => array( 'parent_id', 'primary_id', 'id' ),
+						'run_task_order' => array( 'parent_id', 'id' ),
+						'history_parent' => array( 'history_parent_id', 'id' ),
+						'run_steps'      => array( 'parent_id', 'status', 'retry_of' ),
 					),
 				),
 			)
@@ -1044,11 +1313,6 @@ class Main {
 	 * @return array
 	 */
 	public static function filter_tasks_collection_js_params( $params ) {
-
-		$params['hidden'] = array_merge(
-			$params['hidden'],
-			array( 'args_hash', 'date_modified' )
-		);
 
 		$params['badges'] = array( 'status' );
 
@@ -1165,7 +1429,6 @@ class Main {
 	 * in a background process.
 	 */
 	public function is_process_running() {
-		$lock = get_option( $this->cron_hook . '_process_lock' );
-		return is_array( $lock ) && ! empty( $lock['expires'] ) && (int) $lock['expires'] > time();
+		return $this->is_valid_process_lock( get_option( $this->cron_hook . '_process_lock' ) );
 	}
 }

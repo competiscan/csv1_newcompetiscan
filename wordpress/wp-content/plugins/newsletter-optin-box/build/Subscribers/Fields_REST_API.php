@@ -46,45 +46,67 @@ class Fields_REST_API {
 	}
 
 	/**
+	 * Returns shared REST and ability input definitions for segment saves.
+	 *
+	 * @return array
+	 */
+	public static function get_custom_field_args() {
+		return array(
+			'label'      => array(
+				'description'       => 'The segment name. Required when creating a segment.',
+				'type'              => 'string',
+				'sanitize_callback' => 'sanitize_text_field',
+				'validate_callback' => 'rest_validate_request_arg',
+			),
+			'merge_tag'  => array(
+				'description'       => 'The stable field merge tag. Required when updating a segment. Should match regex /[^a-z0-9_]/',
+				'type'              => 'string',
+				'sanitize_callback' => 'sanitize_key',
+				'validate_callback' => 'rest_validate_request_arg',
+			),
+			'type'       => array(
+				'description'       => 'The segment type. Required when creating a segment. Changing the type of an existing segment changes database storage and may cause data loss.',
+				'type'              => 'string',
+				'enum'              => array( 'dropdown', 'multi_checkbox' ),
+				'sanitize_callback' => 'sanitize_key',
+				'validate_callback' => 'rest_validate_request_arg',
+			),
+			'options'    => array(
+				'description'       => 'Replacement options, one per line. Use value|label for a separate display label.',
+				'type'              => 'string',
+				'sanitize_callback' => 'sanitize_textarea_field',
+				'validate_callback' => 'rest_validate_request_arg',
+			),
+			'visible'    => array(
+				'description'       => 'Show this segment on the manage preferences form.',
+				'type'              => 'boolean',
+				'validate_callback' => 'rest_validate_request_arg',
+			),
+			'required'   => array(
+				'type'              => 'boolean',
+				'validate_callback' => 'rest_validate_request_arg',
+			),
+			'predefined' => array(
+				'type'              => 'boolean',
+				'validate_callback' => 'rest_validate_request_arg',
+			),
+		);
+	}
+
+	/**
 	 * Registers REST routes for tag management.
 	 */
 	public static function register_routes() {
 
-		// Create custom segment fields.
+		// Create or update custom segment fields by merge tag.
 		register_rest_route(
 			self::REST_NAMESPACE,
 			'/' . self::REST_BASE,
 			array(
 				'methods'             => \WP_REST_Server::CREATABLE,
 				'callback'            => array( __CLASS__, 'create_custom_field' ),
-				'permission_callback' => 'current_user_can_manage_noptin',
-				'args'                => array(
-					'label'     => array(
-						'description'       => 'The field label.',
-						'type'              => 'string',
-						'required'          => true,
-						'sanitize_callback' => 'sanitize_text_field',
-					),
-					'merge_tag' => array(
-						'description'       => 'The field merge tag.',
-						'type'              => 'string',
-						'required'          => false,
-						'sanitize_callback' => 'sanitize_key',
-					),
-					'type'      => array(
-						'description'       => 'The field type.',
-						'type'              => 'string',
-						'required'          => true,
-						'enum'              => array( 'dropdown', 'multi_checkbox' ),
-						'sanitize_callback' => 'sanitize_key',
-					),
-					'options'   => array(
-						'description'       => 'The field options.',
-						'type'              => 'string',
-						'required'          => false,
-						'sanitize_callback' => 'sanitize_textarea_field',
-					),
-				),
+				'permission_callback' => array( __CLASS__, 'check_permission' ),
+				'args'                => self::get_custom_field_args(),
 			)
 		);
 
@@ -96,12 +118,12 @@ class Fields_REST_API {
 				array(
 					'methods'             => \WP_REST_Server::READABLE,
 					'callback'            => array( __CLASS__, 'get_field_options' ),
-					'permission_callback' => 'current_user_can_manage_noptin',
+					'permission_callback' => array( __CLASS__, 'check_permission' ),
 				),
 				array(
 					'methods'             => \WP_REST_Server::CREATABLE,
 					'callback'            => array( __CLASS__, 'create_field_option' ),
-					'permission_callback' => 'current_user_can_manage_noptin',
+					'permission_callback' => array( __CLASS__, 'check_permission' ),
 					'args'                => array(
 						'value' => array(
 							'description'       => 'The option value.',
@@ -117,6 +139,11 @@ class Fields_REST_API {
 						),
 					),
 				),
+				array(
+					'methods'             => \WP_REST_Server::DELETABLE,
+					'callback'            => array( __CLASS__, 'delete_custom_field' ),
+					'permission_callback' => array( __CLASS__, 'check_permission' ),
+				),
 				'schema' => '__return_empty_array',
 			)
 		);
@@ -129,7 +156,7 @@ class Fields_REST_API {
 				array(
 					'methods'             => \WP_REST_Server::CREATABLE,
 					'callback'            => array( __CLASS__, 'update_field_option' ),
-					'permission_callback' => 'current_user_can_manage_noptin',
+					'permission_callback' => array( __CLASS__, 'check_permission' ),
 					'args'                => array(
 						'value' => array(
 							'description'       => 'The option value.',
@@ -148,7 +175,7 @@ class Fields_REST_API {
 				array(
 					'methods'             => \WP_REST_Server::DELETABLE,
 					'callback'            => array( __CLASS__, 'delete_field_option' ),
-					'permission_callback' => 'current_user_can_manage_noptin',
+					'permission_callback' => array( __CLASS__, 'check_permission' ),
 					'schema'              => '__return_empty_array',
 				),
 				'schema' => '__return_empty_array',
@@ -162,7 +189,7 @@ class Fields_REST_API {
 			array(
 				'methods'             => \WP_REST_Server::CREATABLE,
 				'callback'            => array( __CLASS__, 'merge_field_options' ),
-				'permission_callback' => 'current_user_can_manage_noptin',
+				'permission_callback' => array( __CLASS__, 'check_permission' ),
 				'args'                => array(
 					'source_options' => array(
 						'description' => 'Array of option values to merge into the target value.',
@@ -182,31 +209,20 @@ class Fields_REST_API {
 	 * Checks if the current user has permission.
 	 */
 	public static function check_permission() {
-		return current_user_can_manage_noptin();
+		return current_user_can( get_noptin_collection_capability( 'subscribers' ) );
 	}
 
 	/**
-	 * Creates a custom field for subscriber segments.
+	 * Creates or updates a segment, preserving settings omitted from an update.
 	 *
 	 * @param \WP_REST_Request $request Full details about the request.
 	 * @return \WP_REST_Response|\WP_Error
 	 */
 	public static function create_custom_field( $request ) {
-		$label = trim( (string) $request->get_param( 'label' ) );
-		$type  = sanitize_key( $request->get_param( 'type' ) );
-
-		if ( '' === $label ) {
-			return new \WP_Error( 'noptin_empty_field_label', 'Field label cannot be empty.', array( 'status' => 400 ) );
-		}
-
-		if ( ! in_array( $type, array( 'dropdown', 'multi_checkbox' ), true ) ) {
-			return new \WP_Error( 'noptin_invalid_field_type', 'Invalid field type.', array( 'status' => 400 ) );
-		}
-
-		$merge_tag = sanitize_key( $request->get_param( 'merge_tag' ) );
+		$merge_tag = sanitize_key( (string) $request->get_param( 'merge_tag' ) );
 
 		if ( '' === $merge_tag ) {
-			$merge_tag = sanitize_key( preg_replace( '/[^a-z0-9_]/', '_', strtolower( $label ) ) );
+			$merge_tag = sanitize_key( preg_replace( '/[^a-z0-9_]/', '_', strtolower( (string) $request->get_param( 'label' ) ) ) );
 		}
 
 		$merge_tag = substr( $merge_tag, 0, 64 );
@@ -215,8 +231,9 @@ class Fields_REST_API {
 			return new \WP_Error( 'noptin_empty_merge_tag', 'Field merge tag cannot be empty.', array( 'status' => 400 ) );
 		}
 
-		if ( isset( Records::subscriber_fields( true )[ $merge_tag ] ) ) {
-			return new \WP_Error( 'noptin_field_exists', 'A field with this merge tag already exists.', array( 'status' => 400 ) );
+		// Tags is built in; reject it before consulting custom-field definitions.
+		if ( self::TAGS_FIELD === $merge_tag ) {
+			return new \WP_Error( 'noptin_protected_field', 'The Tags field cannot be created or redefined.', array( 'status' => 400 ) );
 		}
 
 		$custom_fields = get_noptin_option(
@@ -224,30 +241,142 @@ class Fields_REST_API {
 			\Hizzle\Noptin\Fields\Main::default_fields()
 		);
 
-		foreach ( $custom_fields as $custom_field ) {
+		// Check if we're updating a field.
+		$field_index = null;
+		foreach ( $custom_fields as $index => $custom_field ) {
 			if ( is_array( $custom_field ) && ! empty( $custom_field['merge_tag'] ) && sanitize_key( $custom_field['merge_tag'] ) === $merge_tag ) {
-				return new \WP_Error( 'noptin_field_exists', 'A field with this merge tag already exists.', array( 'status' => 400 ) );
+				$field_index = $index;
+				break;
 			}
 		}
 
-		$field = array(
-			'type'       => $type,
+		if ( null !== $field_index && ! self::is_manageable_segment( $merge_tag ) ) {
+			return new \WP_Error( 'noptin_protected_field', 'This field cannot be updated from this screen.', array( 'status' => 400 ) );
+		}
+
+		if ( null === $field_index && isset( Records::subscriber_fields( true )[ $merge_tag ] ) ) {
+			return new \WP_Error( 'noptin_field_exists', 'A field with this merge tag already exists.', array( 'status' => 400 ) );
+		}
+
+		$field = null === $field_index ? array(
+			'type'       => '',
 			'merge_tag'  => $merge_tag,
-			'label'      => $label,
-			'options'    => (string) $request->get_param( 'options' ),
+			'label'      => '',
+			'options'    => '',
 			'visible'    => true,
 			'required'   => false,
 			'predefined' => false,
-		);
+		) : $custom_fields[ $field_index ];
 
-		$custom_fields[] = $field;
+		// No REST defaults here: omitted values must keep their saved settings.
+		foreach ( array( 'label', 'type', 'options', 'visible', 'required', 'predefined' ) as $key ) {
+			if ( ! $request->has_param( $key ) ) {
+				continue;
+			}
+
+			$value = $request->get_param( $key );
+			if ( in_array( $key, array( 'visible', 'required', 'predefined' ), true ) ) {
+				$field[ $key ] = rest_sanitize_boolean( $value );
+			} elseif ( 'options' === $key ) {
+				$field[ $key ] = sanitize_textarea_field( $value );
+			} elseif ( 'type' === $key ) {
+				$field[ $key ] = sanitize_key( $value );
+			} else {
+				$field[ $key ] = trim( sanitize_text_field( $value ) );
+			}
+		}
+
+		// Validate field label and type.
+		if ( '' === $field['label'] ) {
+			return new \WP_Error( 'noptin_empty_field_label', 'Field label cannot be empty.', array( 'status' => 400 ) );
+		}
+
+		if ( ! in_array( $field['type'], array( 'dropdown', 'multi_checkbox' ), true ) ) {
+			return new \WP_Error( 'noptin_invalid_field_type', 'Invalid field type.', array( 'status' => 400 ) );
+		}
+
+		// Maintain position if updating.
+		if ( null === $field_index ) {
+			$custom_fields[] = $field;
+		} else {
+			$custom_fields[ $field_index ] = $field;
+		}
+
+		// Save the fields.
 		update_noptin_option( 'custom_fields', $custom_fields );
+
+		// Ensure the field was saved.
+		if ( get_noptin_option( 'custom_fields' ) !== $custom_fields ) {
+			return new \WP_Error( 'noptin_segment_save_failed', 'Could not save the segment. Please try again.', array( 'status' => 500 ) );
+		}
+
+		noptin_flush_subscriber_caches();
 
 		return rest_ensure_response(
 			array(
 				'field' => $field,
 			)
 		);
+	}
+
+	/**
+	 * Whether a saved field is a user-managed segment rather than a built-in field.
+	 *
+	 * @param string $field Field merge tag.
+	 * @return bool
+	 */
+	public static function is_manageable_segment( $field ) {
+		$custom_fields = get_noptin_option( 'custom_fields', \Hizzle\Noptin\Fields\Main::default_fields() );
+		foreach ( $custom_fields as $custom_field ) {
+			if ( is_array( $custom_field ) && ( $custom_field['merge_tag'] ?? '' ) === $field ) {
+				return self::TAGS_FIELD !== $field && empty( $custom_field['predefined'] ) && in_array( $custom_field['type'] ?? '', array( 'dropdown', 'multi_checkbox' ), true );
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Removes a segment definition and its assigned subscriber values.
+	 *
+	 * @param \WP_REST_Request $request Full details about the request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public static function delete_custom_field( $request ) {
+		global $wpdb;
+		$field = self::get_field_from_request( $request );
+		if ( is_wp_error( $field ) ) {
+			return $field;
+		}
+		list( $field, $config ) = $field;
+		if ( ! self::is_manageable_segment( $field ) ) {
+			return new \WP_Error( 'noptin_protected_field', 'This field cannot be removed from this screen.', array( 'status' => 400 ) );
+		}
+		$custom_fields = get_noptin_option( 'custom_fields', \Hizzle\Noptin\Fields\Main::default_fields() );
+		foreach ( $custom_fields as $index => $custom_field ) {
+			if ( ( $custom_field['merge_tag'] ?? '' ) !== $field ) {
+				continue;
+			}
+
+			// Clear values before removing the definition, while its storage is still known.
+			if ( self::is_multi_value_field( $field, $config ) ) {
+				$result = $wpdb->delete( "{$wpdb->prefix}noptin_subscriber_meta", array( 'meta_key' => $field ), array( '%s' ) );
+			} else {
+				$result = $wpdb->query( $wpdb->prepare( 'UPDATE %i SET %i = %s', "{$wpdb->prefix}noptin_subscribers", $field, '' ) );
+			}
+
+			if ( false === $result ) {
+				return new \WP_Error( 'noptin_segment_delete_failed', 'Could not remove subscriber values. Please try again.', array( 'status' => 500 ) );
+			}
+			unset( $custom_fields[ $index ] );
+		}
+
+		$custom_fields = array_values( $custom_fields );
+		update_noptin_option( 'custom_fields', $custom_fields );
+		if ( get_noptin_option( 'custom_fields' ) !== $custom_fields ) {
+			return new \WP_Error( 'noptin_segment_save_failed', 'Could not save the segment. Please try again.', array( 'status' => 500 ) );
+		}
+		noptin_flush_subscriber_caches();
+		return rest_ensure_response( array( 'value' => $field, 'deleted' => true ) );
 	}
 
 	/**
@@ -539,7 +668,9 @@ class Fields_REST_API {
 		}
 
 		// 1. Update unassigned values stored in settings.
-		$unassigned = self::get_unassigned_options( $field );
+		$original_options = self::get_unassigned_options( $field );
+		$was_configured   = self::TAGS_FIELD === $field ? in_array( $value, $original_options, true ) : array_key_exists( $value, $original_options );
+		$unassigned       = $original_options;
 		if ( self::TAGS_FIELD === $field ) {
 			$unassigned = array_diff( $unassigned, array( $value ) );
 		} else {
@@ -572,9 +703,18 @@ class Fields_REST_API {
 			);
 		}
 
+		if ( false === $deleted ) {
+			self::save_field_options( $field, $original_options );
+			return new \WP_Error( 'noptin_option_delete_failed', 'Could not remove this option from subscribers.', array( 'status' => 500 ) );
+		}
+
+		if ( ! $was_configured && 0 === $deleted ) {
+			return new \WP_Error( 'noptin_option_not_found', 'This option no longer exists. Refresh the page and try again.', array( 'status' => 404 ) );
+		}
+
 		noptin_flush_subscriber_caches();
 
-		return rest_ensure_response( array( 'deleted' => (int) ( false === $deleted ? 0 : $deleted ) ) );
+		return rest_ensure_response( array( 'deleted' => (int) $deleted ) );
 	}
 
 	/**
@@ -775,8 +915,10 @@ class Fields_REST_API {
 			}
 
 			// 2. Update Action Settings
-			if ( isset( $action_settings[ $field ] ) ) {
-				$action_settings[ $field ] = self::update_value( $action_settings[ $field ], $old_name, $new_name, $needs_saving );
+			foreach ( array( $field, $field . '::remove' ) as $key ) {
+				if ( isset( $action_settings[ $key ] ) ) {
+					$action_settings[ $key ] = self::update_value( $action_settings[ $key ], $old_name, $new_name, $needs_saving );
+				}
 			}
 
 			// 3. Update Conditional Logic
@@ -862,12 +1004,17 @@ class Fields_REST_API {
 
 		$like = '%' . $wpdb->esc_like( $field ) . '%';
 
+		// Update restorable campaign snapshots too, without treating unrelated post metadata as emails.
 		$email_ids = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT post_id
-				 FROM {$wpdb->postmeta}
-				 WHERE meta_key = 'campaign_data'
-				 AND meta_value LIKE %s",
+				"SELECT DISTINCT campaign_meta.post_id
+				 FROM {$wpdb->postmeta} AS campaign_meta
+				 INNER JOIN {$wpdb->posts} AS campaign_post ON campaign_post.ID = campaign_meta.post_id
+				 LEFT JOIN {$wpdb->posts} AS campaign_parent ON campaign_parent.ID = campaign_post.post_parent
+				 WHERE campaign_meta.meta_key = 'campaign_data'
+				 AND campaign_meta.meta_value LIKE %s
+				 AND (campaign_post.post_type = 'noptin-campaign'
+				      OR (campaign_post.post_type = 'revision' AND campaign_parent.post_type = 'noptin-campaign'))",
 				$like
 			)
 		);
@@ -879,7 +1026,7 @@ class Fields_REST_API {
 				continue;
 			}
 
-			$options = $email->options['noptin_subscriber_options'];
+			$options = $email->options['noptin_subscriber_options'] ?? null;
 
 			if ( is_array( $options ) && isset( $options[ $field ] ) ) {
 				$needs_saving      = false;

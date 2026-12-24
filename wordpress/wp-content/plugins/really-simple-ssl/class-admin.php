@@ -32,14 +32,9 @@ class rsssl_admin {
 			wp_die( 'cannot create a second instance.' );
 		}
 
-		if ( defined( 'rsssl_pro' ) ) {
-			if ( is_multisite() ) {
-				$this->plugin_dir      = 'really-simple-ssl-pro-multisite';
-				$this->plugin_filename = 'really-simple-ssl-pro-multisite.php';
-			} else {
-				$this->plugin_dir      = 'really-simple-ssl-pro';
-				$this->plugin_filename = 'really-simple-ssl-pro.php';
-			}
+		if ( defined( 'rsssl_plugin' ) ) {
+			$this->plugin_dir      = dirname( rsssl_plugin );
+			$this->plugin_filename = basename( rsssl_plugin );
 		}
 
 		self::$_this    = $this;
@@ -83,6 +78,7 @@ class rsssl_admin {
 		$plugin = rsssl_plugin;
 		add_filter( "plugin_action_links_$plugin", array( $this, 'plugin_settings_link' ) );
 		add_filter( "network_admin_plugin_action_links_$plugin", array($this,'plugin_settings_link' ) );
+		add_filter( 'plugin_row_meta', [ $this, 'plugin_row_meta_links' ], 10, 3 );
 		add_filter( 'rsssl_clear_test_caches', array( $this, 'clear_404_test_cache'), 10, 1 );
 
 		add_action( 'rsssl_upgrade', array( $this, 'run_table_init_hook'), 10, 1);
@@ -196,7 +192,7 @@ class rsssl_admin {
 		array_unshift( $links, $support );
 
 		if ( ! defined( 'rsssl_pro' ) ) {
-			$upgrade_link = '<a style="color:#2271b1;font-weight:bold" target="_blank" rel="noopener noreferrer" href="' .rsssl_link() . '">'
+			$upgrade_link = '<a style="color:#2271b1;font-weight:bold" target="_blank" rel="noopener noreferrer" href="' . esc_url( rsssl_tracked_url( 'pro', 'upgrade', 'plugin_row_upgrade' ) ) . '">'
 			                . __( 'Improve security - Upgrade', 'really-simple-ssl' ) . '</a>';
 			array_unshift( $links, $upgrade_link );
 		}
@@ -209,6 +205,32 @@ class rsssl_admin {
 				'/<a /',
 				'<a id="' . esc_attr( $deactivate_link_id ) . '" ',
 				$links['deactivate']
+			);
+		}
+
+		return $links;
+	}
+
+	/**
+	 * Add attribution to the website links WordPress generates from our
+	 * Plugin URI and Author URI headers. Other links in the row stay as they are.
+	 */
+	public function plugin_row_meta_links( array $links, string $plugin_file, array $plugin_data = array() ): array {
+		if ( rsssl_plugin !== $plugin_file ) {
+			return $links;
+		}
+
+		$tracked_urls = array(
+			$plugin_data['PluginURI'] ?? '' => rsssl_tracked_url( '/', 'documentation', 'plugin_row_plugin_website' ),
+			$plugin_data['AuthorURI'] ?? '' => rsssl_tracked_url( 'about-us', 'documentation', 'plugin_row_author_website' ),
+		);
+		unset( $tracked_urls[''] );
+
+		foreach ( $tracked_urls as $header_url => $tracked_url ) {
+			$links = str_replace(
+				'href="' . esc_url( $header_url ) . '"',
+				'href="' . esc_url( $tracked_url ) . '"',
+				$links
 			);
 		}
 
@@ -243,7 +265,7 @@ class rsssl_admin {
 			sprintf(
 				// translators: %s is replaced with the hyperlink
 				__( 'Really Simple Security and Really Simple Security add-ons do not process any personal identifiable information, so the GDPR does not apply to these plugins or usage of these plugins on your website. You can find our privacy policy <a href="%s" rel="noopener noreferrer" target="_blank">here</a>.', 'really-simple-ssl' ),
-				'https://really-simple-ssl.com/privacy-statement/'
+				rsssl_tracked_url( 'privacy-statement/', 'documentation', 'wordpress_privacy_policy_read_more' )
 			);
 
 		wp_add_privacy_policy_content(
@@ -379,13 +401,31 @@ class rsssl_admin {
 	}
 
 	/**
+	 * On multisite, the deactivation changes the plugin state and the options
+	 * of all sites. Only a network administrator or WP-CLI can do this.
+	 * listen_for_deactivation(), deactivate_multisite_network() and
+	 * modal/modal.php use this check.
+	 */
+	public function user_can_deactivate_plugin(): bool {
+		if ( ! rsssl_user_can_manage() ) {
+			return false;
+		}
+
+		if ( ! is_multisite() || ( defined( 'WP_CLI' ) && WP_CLI ) ) {
+			return true;
+		}
+
+		return current_user_can( 'manage_network_plugins' );
+	}
+
+	/**
 	 * Deactivate the plugin while keeping SSL
 	 * Activated when the 'uninstall_keep_ssl' button is clicked in the settings tab
 	 *
 	 */
 
 	public function listen_for_deactivation() {
-		if ( ! rsssl_user_can_manage() ) {
+		if ( ! $this->user_can_deactivate_plugin() ) {
 			return;
 		}
 
@@ -1039,7 +1079,7 @@ class rsssl_admin {
 	 * @return void
 	 */
 	private function deactivate_multisite_network( bool $ssl_was_enabled, bool $revert_to_http = false ) {
-		if ( ! rsssl_user_can_manage() ) {
+		if ( ! $this->user_can_deactivate_plugin() ) {
 			return;
 		}
 
@@ -1836,14 +1876,14 @@ class rsssl_admin {
 							<p>
 								<?php
 								// translators: %1$ and %2$ are replaced with opening and closing a tag containing hyperlink
-								echo wp_kses_post( sprintf( __( 'Hi, Really Simple Security has kept your site secure for some time now, awesome! If you have a moment, please consider leaving a review on WordPress.org to spread the word. We greatly appreciate it! If you have any questions or feedback, leave us a %1$smessage%2$s.', 'really-simple-ssl' ), '<a href="https://really-simple-ssl.com/contact" rel="noopener noreferrer" target="_blank">', '</a>' ) );
+								echo wp_kses_post( sprintf( __( 'Hi, Really Simple Security has kept your site secure for some time now, awesome! If you have a moment, please consider leaving a review on WordPress.org to spread the word. We greatly appreciate it! If you have any questions or feedback, leave us a %1$smessage%2$s.', 'really-simple-ssl' ), '<a href="' . esc_url( rsssl_tracked_url( 'contact', 'support', 'notice_review_contact' ) ) . '" rel="noopener noreferrer" target="_blank">', '</a>' ) );
 								?>
                             </p>
 						<?php } else { ?>
                             <p>
 								<?php
 								// translators: %1$ and %2$ are replaced with opening and closing a tag containing hyperlink
-								echo wp_kses_post( sprintf( __( 'Hi, Really Simple Security has kept your site secure for a month now, awesome! If you have a moment, please consider leaving a review on WordPress.org to spread the word. We greatly appreciate it! If you have any questions or feedback, leave us a %1$smessage%2$s.', 'really-simple-ssl' ), '<a href="https://really-simple-ssl.com/contact" rel="noopener noreferrer" target="_blank">', '</a>' ) );
+								echo wp_kses_post( sprintf( __( 'Hi, Really Simple Security has kept your site secure for a month now, awesome! If you have a moment, please consider leaving a review on WordPress.org to spread the word. We greatly appreciate it! If you have any questions or feedback, leave us a %1$smessage%2$s.', 'really-simple-ssl' ), '<a href="' . esc_url( rsssl_tracked_url( 'contact', 'support', 'notice_review_contact' ) ) . '" rel="noopener noreferrer" target="_blank">', '</a>' ) );
 								?>
                             </p>
 						<?php }
@@ -2061,7 +2101,7 @@ class rsssl_admin {
 			$rules       = str_replace( $arr_search, $arr_replace, $rules );
 			$rules       = substr( $rules, 4, -4 );
 		} else {
-			$rules = __( 'No recommended redirect rules detected.', 'really-simple-ssl' );
+			$rules = __( 'No recommended redirect rules detected', 'really-simple-ssl' );
 		}
 		$rules = '<br><code>' . $rules . '</code><br>';
 
@@ -2086,7 +2126,7 @@ class rsssl_admin {
 					'true' => array(
 						'msg'          => __( 'Your wp-config.php has to be edited, but is not writable.', 'really-simple-ssl' ) . ' ' .
 								__( 'Set your wp-config.php to writable and reload this page.', 'really-simple-ssl' ) . ' ' .
-								__( 'To safely enable SSL on your server configuration, you should add the following line of code to your wp-config.php.', 'really-simple-ssl' ) .
+								__( 'To safely enable SSL on your server configuration, you should add the following line of code to your wp-config.php', 'really-simple-ssl' ) .
 								'<br><code>
                                 //Begin Really Simple Security Server variable fix<br>
                                 &nbsp;&nbsp; $_SERVER["HTTPS"] = "on";<br>
@@ -2096,7 +2136,7 @@ class rsssl_admin {
 						'admin_notice' => true,
 						'plusone'      => true,
 						'dismissible'  => false,
-						'url'          => 'knowledge-base/htaccess-wp-config-files-not-writable/',
+						'url'          => rsssl_tracked_url( 'knowledge-base/htaccess-wp-config-files-not-writable/', 'documentation', 'notice_load_balancer_fix_read_more' ),
 					),
 				),
 			),
@@ -2106,12 +2146,12 @@ class rsssl_admin {
 				'score'     => 30,
 				'output'    => array(
 					'true' => array(
-						'msg'          => __( 'A definition of a site url or home url was detected in your wp-config.php, but the file is not writable.', 'really-simple-ssl' ) . ' ' . __( 'Set your wp-config.php to writable and reload this page.', 'really-simple-ssl' ),
+						'msg'          => __( 'A definition of a site url or home url was detected in your wp-config.php, but the file is not writable.', 'really-simple-ssl' ) . ' ' . __( 'Set your wp-config.php to writable and reload this page', 'really-simple-ssl' ),
 						'icon'         => 'warning',
 						'admin_notice' => true,
 						'plusone'      => true,
 						'dismissible'  => true,
-						'url'          => 'knowledge-base/htaccess-wp-config-files-not-writable',
+						'url'          => rsssl_tracked_url( 'knowledge-base/htaccess-wp-config-files-not-writable', 'documentation', 'notice_site_url_in_wpconfig_read_more' ),
 					),
 				),
 			),
@@ -2121,7 +2161,7 @@ class rsssl_admin {
 				'score'    => 30,
 				'output'   => array(
 					'true' => array(
-						'msg'          => __( "The 'force-deactivate.php' file has to be renamed to .txt. Otherwise your ssl can be deactivated by anyone on the internet.", 'really-simple-ssl' ) . ' ' .
+						'msg'          => __( "The 'force-deactivate.php' file has to be renamed to .txt. Otherwise your ssl can be deactivated by anyone on the internet", 'really-simple-ssl' ) . ' ' .
 								'<a href="' . rsssl_admin_url(). '">' . __( 'Check again', 'really-simple-ssl' ) . '</a>',
 						'icon'         => 'warning',
 						'admin_notice' => true,
@@ -2137,8 +2177,8 @@ class rsssl_admin {
 				'score'              => 5,
 				'output'             => array(
 					'true' => array(
-						'url'         => 'steps-after-activating-ssl',
-						'msg'         => __( 'SSL is now activated. Follow the three steps in this article to check if your website is secure.', 'really-simple-ssl' ),
+						'url'         => rsssl_tracked_url( 'steps-after-activating-ssl', 'documentation', 'notice_mixed_content_scan_read_more' ),
+						'msg'         => __( 'SSL is now activated. Follow the three steps in this article to check if your website is secure', 'really-simple-ssl' ),
 						'icon'        => 'open',
 						'dismissible' => true,
 						'plusone'     => true,
@@ -2150,11 +2190,11 @@ class rsssl_admin {
 				'score'    => 30,
 				'output'   => array(
 					'true'  => array(
-						'msg'  => __( 'SSL is enabled on your site.', 'really-simple-ssl' ),
+						'msg'  => __( 'SSL is enabled on your site', 'really-simple-ssl' ),
 						'icon' => 'success',
 					),
 					'false' => array(
-						'msg'     => __( 'SSL is not enabled yet.', 'really-simple-ssl' ),
+						'msg'     => __( 'SSL is not enabled yet', 'really-simple-ssl' ),
 						'title'   => 'SSL',
 						'icon'    => 'warning',
 						'plusone' => true,
@@ -2170,13 +2210,13 @@ class rsssl_admin {
 				'score'     => 30,
 				'output'    => array(
 					'fail'            => array(
-						'url'  => 'wp-config-fix-needed',
-						'msg'  => __( 'The wp-config.php file is not writable, and needs to be edited. Please set this file to writable.', 'really-simple-ssl' ),
+						'url'  => rsssl_tracked_url( 'wp-config-fix-needed', 'documentation', 'notice_ssl_detected_read_more' ),
+						'msg'  => __( 'The wp-config.php file is not writable, and needs to be edited. Please set this file to writable', 'really-simple-ssl' ),
 						'icon' => 'warning',
 					),
 					'no-ssl-detected' => array(
 						'title'       => __( 'No SSL detected', 'really-simple-ssl' ),
-						'msg'         => __( 'No SSL detected. Use the retry button to check again.', 'really-simple-ssl' ) .
+						'msg'         => __( 'No SSL detected. Use the retry button to check again', 'really-simple-ssl' ) .
 								'<form class="rsssl-task-form"  action="" method="POST">' .
                             wp_nonce_field( 'rsssl_recheck_nonce', 'rsssl_recheck_nonce_field', true, false ) .
                             '<a href="' . rsssl_admin_url(['letsencrypt' => '1'], '#letsencrypt')
@@ -2187,7 +2227,7 @@ class rsssl_admin {
 					),
 					'no-response'     => array(
 						'title'       => __( 'Could not test certificate', 'really-simple-ssl' ),
-						'msg'         => __( 'Automatic certificate detection is not possible on your server.', 'really-simple-ssl' ) . '<br>' .
+						'msg'         => __( 'Automatic certificate detection is not possible on your server', 'really-simple-ssl' ) . '<br>' .
 								'<a href="' .
 									rsssl_admin_url(['letsencrypt' => 1], '#letsencrypt')
 								 . '" type="submit" class="button button-default  rsssl-button-small">' . __( 'Install SSL certificate', 'really-simple-ssl' ) . '</a>' .
@@ -2196,12 +2236,12 @@ class rsssl_admin {
 						'dismissible' => true,
 					),
 					'about-to-expire' => array(
-						'title' => __( 'Your SSL certificate will expire soon.', 'really-simple-ssl' ),
+						'title' => __( 'Your SSL certificate will expire soon', 'really-simple-ssl' ),
 						'msg'   =>
 							// translators: %s is replaced with date.
 							sprintf( __( 'SSL certificate will expire on %s.', 'really-simple-ssl' ), $expiry_date ) . '&nbsp;' . __( 'If your hosting provider auto-renews your certificate, no action is required. Alternatively, you have the option to generate an SSL certificate with Really Simple Security.', 'really-simple-ssl' ) . '&nbsp;' .
 							// translators: %1$ and %2$s are replaced with the opening and closing tag with link.
-							sprintf( __( 'Depending on your hosting provider, %1$smanual installation%2$s may be required.', 'really-simple-ssl' ), '<a target="_blank" rel="noopener noreferrer" href="https://really-simple-ssl.com/install-ssl-certificate">', '</a>' ) .
+							sprintf( __( 'Depending on your hosting provider, %1$smanual installation%2$s may be required', 'really-simple-ssl' ), '<a target="_blank" rel="noopener noreferrer" href="' . esc_url( rsssl_tracked_url( 'install-ssl-certificate', 'documentation', 'notice_certificate_manual_install' ) ) . '">', '</a>' ) .
 
 								'<br><br><form action="" method="POST"><a href="' .
 									rsssl_admin_url(['letsencrypt' => 1], '#letsencrypt')
@@ -2218,33 +2258,33 @@ class rsssl_admin {
 				'score'     => 10,
 				'output'    => array(
 					'no-response' => array(
-						'url'         => 'knowledge-base/how-to-fix-no-response-from-webpage-warning/',
-						'msg'         => __( 'Really Simple Security has received no response from the webpage.', 'really-simple-ssl' ),
+						'url'         => rsssl_tracked_url( 'knowledge-base/how-to-fix-no-response-from-webpage-warning/', 'documentation', 'notice_mixed_content_fixer_detected_read_more' ),
+						'msg'         => __( 'Really Simple Security has received no response from the webpage', 'really-simple-ssl' ),
 						'icon'        => 'open',
 						'dismissible' => true,
 						'plusone'     => true,
 					),
 					'not-found'   => array(
-						'url'         => 'knowledge-base/how-to-check-if-the-mixed-content-fixer-is-active',
-						'msg'         => __( 'The mixed content fixer is active, but was not detected on the frontpage.', 'really-simple-ssl' ),
+						'url'         => rsssl_tracked_url( 'knowledge-base/how-to-check-if-the-mixed-content-fixer-is-active', 'documentation', 'notice_mixed_content_fixer_detected_read_more' ),
+						'msg'         => __( 'The mixed content fixer is active, but was not detected on the frontpage', 'really-simple-ssl' ),
 						'icon'        => 'open',
 						'dismissible' => true,
 					),
 					'error'       => array(
-						'msg'         => __( 'Error occurred when retrieving the webpage.', 'really-simple-ssl' ),
+						'msg'         => __( 'Error occurred when retrieving the webpage', 'really-simple-ssl' ),
 						'icon'        => 'open',
 						'dismissible' => true,
 					),
 					'not-enabled' => array(
 						'highlight_field_id' => 'mixed_content_fixer',
-						'msg'                => __( 'Mixed content fixer not enabled. Enable the option to fix mixed content on your site.', 'really-simple-ssl' ),
+						'msg'                => __( 'Mixed content fixer not enabled. Enable the option to fix mixed content on your site', 'really-simple-ssl' ),
 						'icon'               => 'open',
 						'dismissible'        => true,
 					),
 					'curl-error'  => array(
-						'url'         => 'knowledge-base/curl-errors',
+						'url'         => rsssl_tracked_url( 'knowledge-base/curl-errors', 'documentation', 'notice_mixed_content_fixer_detected_read_more' ),
 						'msg'         => // translators: %s is replaced with the error description.
-										sprintf( __( "The mixed content fixer could not be detected due to a cURL error: %s. cURL errors are often caused by an outdated version of PHP or cURL and don't affect the front-end of your site. Contact your hosting provider for a fix.", 'really-simple-ssl' ), '<b>' . $curl_error . '</b>' ),
+										sprintf( __( "The mixed content fixer could not be detected due to a cURL error: %s. cURL errors are often caused by an outdated version of PHP or cURL and don't affect the front-end of your site. Contact your hosting provider for a fix", 'really-simple-ssl' ), '<b>' . $curl_error . '</b>' ),
 						'icon'        => 'open',
 						'dismissible' => true,
 					),
@@ -2257,11 +2297,11 @@ class rsssl_admin {
 				'score'     => 10,
 				'output'    => array(
 					'true'  => array(
-						'msg'  => __( '301 redirect to https set.', 'really-simple-ssl' ),
+						'msg'  => __( '301 redirect to https set', 'really-simple-ssl' ),
 						'icon' => 'success',
 					),
 					'false' => array(
-						'msg'  => __( 'No 301 redirect is set. Enable the WordPress 301 redirect in the settings to get a 301 permanent redirect.', 'really-simple-ssl' ),
+						'msg'  => __( 'No 301 redirect is set. Enable the WordPress 301 redirect in the settings to get a 301 permanent redirect', 'really-simple-ssl' ),
 						'icon' => 'open',
 					),
 				),
@@ -2277,27 +2317,27 @@ class rsssl_admin {
 				'output'            => array(
 					'htaccess-redirect-set'      => array(
 						'title' => __( '301 .htaccess redirect', 'really-simple-ssl' ),
-						'msg'   => __( 'The 301 redirect with .htaccess to HTTPS is now enabled.', 'really-simple-ssl' ),
+						'msg'   => __( 'The 301 redirect with .htaccess to HTTPS is now enabled', 'really-simple-ssl' ),
 						'icon'  => 'success',
 					),
 					'wp-redirect-to-htaccess'    => array(
 						'highlight_field_id' => 'redirect',
 						'title'              => __( '301 .htaccess redirect', 'really-simple-ssl' ),
-						'msg'                => __( 'WordPress 301 redirect enabled. We recommend to enable a 301 .htaccess redirect.', 'really-simple-ssl' ),
+						'msg'                => __( 'WordPress 301 redirect enabled. We recommend to enable a 301 .htaccess redirect', 'really-simple-ssl' ),
 						'icon'               => 'open',
 						'plusone'            => RSSSL()->server->uses_htaccess(),
 						'dismissible'        => true,
 					),
 					'no-redirect-set'            => array(
 						'highlight_field_id' => 'redirect',
-						'msg'                => __( 'Enable a .htaccess redirect or PHP redirect in the settings to create a 301 redirect.', 'really-simple-ssl' ),
+						'msg'                => __( 'Enable a .htaccess redirect or PHP redirect in the settings to create a 301 redirect', 'really-simple-ssl' ),
 						'icon'               => 'open',
 						'dismissible'        => false,
 					),
 					'htaccess-rules-test-failed' => array(
-						'title'       => __( '.htaccess redirect.', 'really-simple-ssl' ),
-						'url'         => 'knowledge-base/manually-insert-htaccess-redirect-http-to-https',
-						'msg'         => __( 'The .htaccess redirect rules selected by this plugin failed in the test. Set manually or dismiss to leave on PHP redirect.', 'really-simple-ssl' ) . $rules,
+						'title'       => __( '.htaccess redirect', 'really-simple-ssl' ),
+						'url'         => rsssl_tracked_url( 'knowledge-base/manually-insert-htaccess-redirect-http-to-https', 'documentation', 'notice_check_redirect_read_more' ),
+						'msg'         => __( 'The .htaccess redirect rules selected by this plugin failed in the test. Set manually or dismiss to leave on PHP redirect', 'really-simple-ssl' ) . $rules,
 						'icon'        => 'warning',
 						'dismissible' => true,
 						'plusone'     => true,
@@ -2311,8 +2351,8 @@ class rsssl_admin {
 				'score'     => 5,
 				'output'    => array(
 					'true' => array(
-						'url'         => 'knowledge-base/how-to-fix-mixed-content-in-elementor-after-moving-to-ssl',
-						'msg'         => __( 'Your site uses Elementor. This can require some additional steps before getting the secure lock.', 'really-simple-ssl' ),
+						'url'         => rsssl_tracked_url( 'knowledge-base/how-to-fix-mixed-content-in-elementor-after-moving-to-ssl', 'documentation', 'notice_elementor_read_more' ),
+						'msg'         => __( 'Your site uses Elementor. This can require some additional steps before getting the secure lock', 'really-simple-ssl' ),
 						'icon'        => 'open',
 						'dismissible' => true,
 					),
@@ -2325,8 +2365,8 @@ class rsssl_admin {
 				'score'     => 5,
 				'output'    => array(
 					'true' => array(
-						'url'         => 'knowledge-base/mixed-content-when-using-divi-theme/',
-						'msg'         => __( 'Your site uses Divi. This can require some additional steps before getting the secure lock.', 'really-simple-ssl' ),
+						'url'         => rsssl_tracked_url( 'knowledge-base/mixed-content-when-using-divi-theme/', 'documentation', 'notice_divi_read_more' ),
+						'msg'         => __( 'Your site uses Divi. This can require some additional steps before getting the secure lock', 'really-simple-ssl' ),
 						'icon'        => 'open',
 						'dismissible' => true,
 					),
@@ -2337,7 +2377,7 @@ class rsssl_admin {
 				'score'    => 5,
 				'output'   => array(
 					'false' => array(
-						'msg'         => __( 'See which recommended security headers are not present on your website.', 'really-simple-ssl' ),
+						'msg'         => __( 'See which recommended security headers are not present on your website', 'really-simple-ssl' ),
 						'icon'        => 'premium',
 						'dismissible' => false,
 						'url' => add_query_arg(
@@ -2346,7 +2386,7 @@ class rsssl_admin {
 						),
 					),
 					'true'  => array(
-						'msg'  => __( 'Recommended security headers enabled.', 'really-simple-ssl' ),
+						'msg'  => __( 'Recommended security headers enabled', 'really-simple-ssl' ),
 						'icon' => 'success',
 					),
 				),
@@ -2357,9 +2397,9 @@ class rsssl_admin {
 				'output'   => array(
 					'false' => array(
 						'highlight_field_id' => 'login_protection_enabled',
-						'msg'                => __( 'Implement Two-Factor Authentication or Passkey login.', 'really-simple-ssl' ),
+						'msg'                => __( 'Implement Two-Factor Authentication or Passkey login', 'really-simple-ssl' ),
 						'icon'               => 'premium',
-                        'url'                => 'login-protection',
+						'url'                 => rsssl_tracked_url( 'login-protection', 'upgrade', 'notice_two_factor_upgrade' ),
 					),
 				),
 			),
@@ -2369,9 +2409,9 @@ class rsssl_admin {
                 'output'   => array(
                     'false' => array(
                         'highlight_field_id' => 'enable_limited_login_attempts',
-                        'msg'                => __( 'Protect your login form with Limit Login Attempts.', 'really-simple-ssl' ),
+                        'msg'                => __( 'Protect your login form with Limit Login Attempts', 'really-simple-ssl' ),
                         'icon'               => 'premium',
-                        'url'                => 'login-protection',
+                        'url'                 => rsssl_tracked_url( 'login-protection', 'upgrade', 'notice_limit_login_attempts_upgrade' ),
 				    ),
 			    ),
 		    ),
@@ -2381,9 +2421,9 @@ class rsssl_admin {
                 'output'   => array(
                     'false' => array(
                         'highlight_field_id' => 'enable_firewall',
-                        'msg'                => __( 'Protect your site with a performant Firewall.', 'really-simple-ssl' ),
+                        'msg'                => __( 'Protect your site with a performant Firewall', 'really-simple-ssl' ),
                         'icon'               => 'premium',
-                        'url'                => 'firewall',
+                        'url'                 => rsssl_tracked_url( 'firewall', 'upgrade', 'notice_firewall_upgrade' ),
                     ),
                 ),
 			),
@@ -2393,7 +2433,7 @@ class rsssl_admin {
 				'output'    => array(
 					'true' => array(
 						'msg'         => // translators: %s is replaced with the plugin name.
-										sprintf( __( 'We have detected the %s plugin on your website.', 'really-simple-ssl' ), rsssl_detected_duplicate_ssl_plugin( true ) ) . '&nbsp;' . __( 'As Really Simple Security handles all the functionality this plugin provides, we recommend to disable this plugin to prevent unexpected behavior.', 'really-simple-ssl' ),
+										sprintf( __( 'We have detected the %s plugin on your website.', 'really-simple-ssl' ), rsssl_detected_duplicate_ssl_plugin( true ) ) . '&nbsp;' . __( 'As Really Simple Security handles all the functionality this plugin provides, we recommend to disable this plugin to prevent unexpected behavior', 'really-simple-ssl' ),
 						'icon'        => 'warning',
 						'dismissible' => true,
 						'plusone'     => true,
@@ -2409,7 +2449,7 @@ class rsssl_admin {
 					'true' => array(
 						'msg'         => __( 'Black Friday sale! Get 40% Off Really Simple Security Pro', 'really-simple-ssl' ),
 						'icon'        => 'premium',
-						'url'         => 'pro',
+						'url'             => rsssl_tracked_url( 'pro', 'upgrade', 'notice_black_friday_upgrade' ),
 						'dismissible' => true,
 						'plusone'     => true,
 					),
@@ -2420,18 +2460,18 @@ class rsssl_admin {
 		        'output' => array(
 			        'false' => array(
 				        'highlight_field_id' => 'notifications_email_address',
-				        'msg' => __( "Complete email validation and enable notifications to make sure you will receive security warnings.", 'really-simple-ssl' ),
+				        'msg' => __( "Complete email validation and enable notifications to make sure you will receive security warnings", 'really-simple-ssl' ),
 				        'icon' => 'open',
 				        'admin_notice' => false,
-				        'url' => 'instructions/email-verification',
+				        'url' => rsssl_tracked_url( 'instructions/email-verification', 'documentation', 'notice_email_verification_not_verified_read_more' ),
 				        'dismissible' => true,
 				        'plusone' => true,
 			        ),
 			        'true' => array(
-				        'msg' => __( "Email address successfully verified.", 'really-simple-ssl' ),
+				        'msg' => __( "Email address successfully verified", 'really-simple-ssl' ),
 				        'icon' => 'success',
 				        'admin_notice' => false,
-				        'url' => 'instructions/email-verification',
+				        'url' => rsssl_tracked_url( 'instructions/email-verification', 'documentation', 'notice_email_verification_not_verified_read_more' ),
 				        'dismissible' => true,
 				        'plusone' => false,
 			        ),
@@ -2462,8 +2502,8 @@ class rsssl_admin {
 				'callback' => '_true_',
 				'output'   => array(
 					'true' => array(
-						'msg'         => __("404 errors detected on your homepage. 404 blocking is unavailable, to prevent blocking of legitimate visitors. It is strongly recommended to resolve these errors.", 'really-simple-ssl'),
-						'url'         => '404-not-found-errors',
+						'msg'         => __("404 errors detected on your homepage. 404 blocking is unavailable, to prevent blocking of legitimate visitors. It is strongly recommended to resolve these errors", 'really-simple-ssl'),
+						'url'         => rsssl_tracked_url( '404-not-found-errors', 'documentation', 'notice_test_404s_read_more' ),
 						'icon'        => 'warning',
 						'dismissible' => true,
 						'plusone'     => false,
@@ -2513,13 +2553,6 @@ class rsssl_admin {
 				unset( $notices[ $id ] );
 				continue;
 			}
-
-            if ( isset($notice['output'][ $output ]['url'] ) ) {
-                $url = $notice['output'][ $output ]['url'];
-                if ( strpos( $url, 'https://') ===false && strpos( $url, 'http://') === false ) {
-	                $notice['output'][ $output ]['url'] = rsssl_link($url);
-                }
-            }
 
 			$notices[ $id ]['output']           = $notice['output'][ $output ];
 			$notices[ $id ]['output']['status'] = 'success' === $notices[ $id ]['output']['icon'] ? 'completed' : $notices[ $id ]['output']['icon'];
@@ -3355,7 +3388,11 @@ if ( ! function_exists('maybe_disable_frame_ancestors_url_field' ) ) {
 if ( ! function_exists('rsssl_pro_trial_notice' ) ) {
 	function rsssl_pro_trial_notice() {
 
-        $link = rsssl_link( 'checkout/?edd_action=add_to_cart&download_id=860&edd_options%5Bprice_id%5D=4&currency=EUR', 'notification', 'free' );
+        $link = rsssl_tracked_url(
+            'checkout/?edd_action=add_to_cart&download_id=860&edd_options%5Bprice_id%5D=4&currency=EUR',
+            'trial',
+            'notice_pro_trial_checkout'
+        );
         $msg  = sprintf(
                 __( "Thank you for being a long-time user! As a token of our gratitude, we want to offer you %s6 months Really Simple Security Pro, 100%% Free!%s", 'really-simple-ssl' ),
                 '<strong>',

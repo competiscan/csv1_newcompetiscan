@@ -20,7 +20,8 @@ class Editor {
 	public static function load( $edited_campaign ) {
 
 		// Block editor context.
-		$post                 = self::get_post( $edited_campaign );
+		$post = self::get_post( $edited_campaign );
+
 		$block_editor_context = new \WP_Block_Editor_Context( array( 'post' => $post ) );
 
 		/*
@@ -230,6 +231,17 @@ JS;
 		$to_remove = array( 'wp-editor-classic-layout-styles' );
 		$to_load   = array_diff_key( $to_load, array_flip( $to_remove ) );
 
+		// The canvas is a separate document and needs Noptin's image upload styles.
+		$canvas_stylesheet = 'assets/css/style-email-editor' . ( is_rtl() ? '-rtl' : '' ) . '.css';
+		$canvas_style_path = dirname( __DIR__ ) . '/' . $canvas_stylesheet;
+		if ( file_exists( $canvas_style_path ) ) {
+			$to_load['noptin-email-editor'] = add_query_arg(
+				'ver',
+				filemtime( $canvas_style_path ),
+				plugins_url( $canvas_stylesheet, dirname( __DIR__ ) . '/Main.php' )
+			);
+		}
+
 		// Localize noptin-email-editor.
 		$current_user = wp_get_current_user();
 
@@ -237,7 +249,7 @@ JS;
 			'noptin-blocks',
 			'noptinEmailEditorSettings',
 			array(
-				'isTest'           => defined( 'NOPTIN_IS_TESTING' ),
+				'isTest'           => is_noptin_test_site(),
 				'styles'           => (object) $to_load,
 				'css'              => self::get_editor_styles(),
 				'settings'         => self::get_editor_settings(),

@@ -49,7 +49,7 @@ class Main {
 			'noptin',
 			$title,
 			esc_html__( 'Automation Rules', 'newsletter-optin-box' ),
-			get_noptin_capability(),
+			get_noptin_collection_capability( 'automation_rules' ),
 			'noptin-automation-rules',
 			array( __CLASS__, 'render_admin_page' )
 		);
@@ -60,7 +60,7 @@ class Main {
 	 */
 	public static function render_admin_page() {
 
-		if ( current_user_can_manage_noptin() ) {
+		if ( current_user_can( get_noptin_collection_capability( 'automation_rules' ) ) ) {
 			?>
 			<div id="noptin-wrapper">
 				<div id="noptin-automation-rules__app">
@@ -85,6 +85,7 @@ class Main {
 
 		$script            = 'automation-rules';
 		$edited_rule_id    = self::get_edited_rule_id();
+		$history_route     = self::get_history_route();
 		$is_editor_context = null !== $edited_rule_id;
 
 		$disable_ai = get_noptin_option( 'disable_ai', false );
@@ -114,27 +115,23 @@ class Main {
 				apply_filters(
 					'noptin_email_settings_misc',
 					array(
-						'isTest'       => defined( 'NOPTIN_IS_TESTING' ),
-						'integrations' => apply_filters( 'noptin_get_all_known_integrations', array() ),
-						'ai'           => array(
+						'config'      => \Hizzle\Noptin\Extensions\Catalog::config(),
+						'isTest'      => is_noptin_test_site(),
+						'ai'          => array(
 							'disabled' => (bool) $disable_ai,
 						),
-						'license'      => self::prepare_license_for_editor(),
-						'data'         => array(
-							'add_new'       => add_query_arg(
+						'data'        => array(
+							'add_new' => add_query_arg(
 								array(
 									'page'          => 'noptin-automation-rules',
 									'hizzlewp_path' => '/edit/0',
 								),
 								admin_url( 'admin.php' )
 							),
-							'triggers'      => self::prepare_triggers_for_editor( \Hizzle\Noptin\Automation_Rules\Triggers\Main::all() ),
-							'actions'       => self::prepare_triggers_for_editor( \Hizzle\Noptin\Automation_Rules\Actions\Main::all() ),
-							'add_new_cards' => self::prepare_add_new_cards( ! $disable_ai ),
-							'app'           => $map,
+							'app'     => $map,
 						),
-						'brand'        => noptin()->white_label->get_details(),
-						'comparisons'  => noptin_get_conditional_logic_comparisons(),
+						'brand'       => noptin()->white_label->get_details(),
+						'comparisons' => noptin_get_conditional_logic_comparisons(),
 					),
 					$script
 				)
@@ -142,9 +139,11 @@ class Main {
 
 			wp_set_script_translations( 'noptin-' . $script, 'newsletter-optin-box', noptin()->plugin_path . 'languages' );
 
-			// Preload the automation rule being edited into wp.apiFetch cache.
+			// Preload the records used by the current route into wp.apiFetch cache.
 			if ( $is_editor_context ) {
 				self::preload_current_rule_rest_api( $edited_rule_id, $map['treeMap'] ?? array() );
+			} elseif ( null !== $history_route ) {
+				self::preload_history_api( $history_route['rule_id'], $history_route['task_id'] );
 			} else {
 				self::preload_overview_api();
 			}
@@ -182,165 +181,72 @@ class Main {
 	}
 
 	/**
-	 * Prepares add-new wizard cards.
+	 * Returns the rule and optional task IDs from the run history route.
 	 *
-	 * @param bool $ai_enabled Whether AI is enabled.
-	 * @return array
+	 * @return array|null
 	 */
-	private static function prepare_add_new_cards( $ai_enabled ) {
-		$cards = array();
+	private static function get_history_route() {
+		$path = isset( $_GET['hizzlewp_path'] ) ? sanitize_text_field( wp_unslash( $_GET['hizzlewp_path'] ) ) : '';
 
-		if ( $ai_enabled ) {
-			$cards[] = array(
-				'id'          => 'ai',
-				'step'        => 'ai',
-				'category'    => __( 'Create', 'newsletter-optin-box' ),
-				'image'       => 'superhero',
-				'title'       => __( 'Generate with AI', 'newsletter-optin-box' ),
-				'description' => __( 'Describe the automation you want, and let Noptin build it for you instantly.', 'newsletter-optin-box' ),
-				'keywords'    => array( 'ai', 'generate', 'assistant' ),
+		if ( ! preg_match( '#^/runs/(\d+)(?:/(\d+))?/?$#', $path, $matches ) ) {
+			return null;
+		}
+
+		return array(
+			'rule_id' => absint( $matches[1] ),
+			'task_id' => isset( $matches[2] ) ? absint( $matches[2] ) : 0,
+		);
+	}
+
+	/**
+	 * Preloads the workflow and the first page of root tasks used by history.
+	 *
+	 * @param int $rule_id The workflow rule ID.
+	 * @param int $task_id The selected root task ID, or zero for the run list.
+	 */
+	private static function preload_history_api( $rule_id, $task_id ) {
+		$unique_id = \Hizzle\WordPress\ScriptManager::$request_uuid;
+		$paths     = array(
+			'/noptin/v1/automation_rules/collection_schema',
+			add_query_arg(
+				array(
+					'context' => 'view',
+					'uniqid'  => $unique_id,
+				),
+				'/noptin/v1/automation_rules/' . $rule_id
+			),
+		);
+		$rule      = noptin_get_automation_rule( $rule_id );
+		$tree      = is_wp_error( $rule ) ? array() : $rule->get_workflow_tree();
+		$rule_ids  = array_values( array_unique( array_merge( array( $rule_id ), array_filter( array_column( (array) $tree, 'id' ) ) ) ) );
+
+		$paths[] = add_query_arg(
+			array(
+				'context'           => 'edit',
+				'uniqid'            => $unique_id,
+				'hook'              => 'noptin_run_automation_rule',
+				'primary_id'        => $rule_ids,
+				'parent_id_is_null' => 'true',
+				'retry_of_is_null'  => 'true',
+				'page'              => 1,
+				'per_page'          => 10,
+				'orderby'           => 'id',
+				'order'             => 'desc',
+			),
+			'/noptin/v1/tasks'
+		);
+
+		if ( $task_id ) {
+			$paths[] = add_query_arg(
+				array(
+					'context' => 'edit',
+					'uniqid'  => $unique_id,
+				),
+				'/noptin/v1/tasks/' . $task_id
 			);
 		}
 
-		$cards[] = array(
-			'id'          => 'manual',
-			'step'        => 'manual',
-			'category'    => __( 'Create', 'newsletter-optin-box' ),
-			'image'       => 'admin-tools',
-			'title'       => __( 'Start from scratch', 'newsletter-optin-box' ),
-			'description' => __( 'Choose what starts the rule, then choose what Noptin should do.', 'newsletter-optin-box' ),
-			'keywords'    => array( 'manual', 'custom', 'blank' ),
-		);
-
-		$cards = array_merge( $cards, self::prepare_example_cards() );
-
-		/**
-		 * Filters add-new automation rule wizard cards.
-		 *
-		 * Cards support:
-		 * - step: ai|manual|example
-		 * - image: ImageOrIcon-compatible image config
-		 * - title
-		 * - description
-		 * - tree: required when step is example
-		 * - keywords: optional search keywords
-		 *
-		 * @param array $cards Add-new cards.
-		 */
-		return apply_filters( 'noptin_automation_rules_add_new_cards', $cards );
-	}
-
-	/**
-	 * Prepares example automation rule cards.
-	 *
-	 * @return array
-	 */
-	private static function prepare_example_cards() {
-		$file = __DIR__ . '/examples.json';
-
-		if ( ! file_exists( $file ) || ! is_readable( $file ) ) {
-			return array();
-		}
-
-		$examples = wp_json_file_decode( $file, array( 'associative' => true ) );
-
-		if ( ! is_array( $examples ) ) {
-			return array();
-		}
-
-		$cards = array();
-
-		foreach ( $examples as $example ) {
-			$card = self::prepare_example_card( $example );
-
-			if ( $card ) {
-				$cards[] = $card;
-			}
-		}
-
-		return $cards;
-	}
-
-	/**
-	 * Prepares a single example automation rule card.
-	 *
-	 * @param array $example Example data.
-	 * @return array|null
-	 */
-	private static function prepare_example_card( $example ) {
-		if ( ! is_array( $example ) || empty( $example['trigger_id'] ) || empty( $example['action_id'] ) ) {
-			return null;
-		}
-
-		$trigger_id = sanitize_key( $example['trigger_id'] );
-		$action_id  = sanitize_key( $example['action_id'] );
-
-		if (
-			! \Hizzle\Noptin\Automation_Rules\Triggers\Main::exists( $trigger_id ) ||
-			! \Hizzle\Noptin\Automation_Rules\Actions\Main::exists( $action_id )
-		) {
-			return null;
-		}
-
-		$title = empty( $example['title'] ) ? '' : sanitize_text_field( $example['title'] );
-
-		if ( '' === $title ) {
-			return null;
-		}
-
-		$uuid = wp_generate_uuid4();
-		$rule = array(
-			'id'               => 0,
-			'action_id'        => $action_id,
-			'trigger_id'       => $trigger_id,
-			'action_settings'  => empty( $example['action_settings'] ) || ! is_array( $example['action_settings'] ) ? array() : $example['action_settings'],
-			'status'           => true,
-			'trigger_settings' => empty( $example['trigger_settings'] ) || ! is_array( $example['trigger_settings'] ) ? array() : $example['trigger_settings'],
-			'times_run'        => 0,
-			'created_at'       => '',
-			'updated_at'       => '',
-			'delay'            => isset( $example['delay'] ) ? absint( $example['delay'] ) : 0,
-			'workflow_name'    => empty( $example['workflow_name'] ) ? $title : sanitize_text_field( $example['workflow_name'] ),
-			'parent_id'        => 0,
-			'priority'         => 0,
-			'metadata'         => array(
-				'permanent_key' => $uuid,
-				'parent_key'    => '',
-			),
-		);
-
-		return array(
-			'id'          => empty( $example['id'] ) ? $uuid : sanitize_key( $example['id'] ),
-			'step'        => 'example',
-			'category'    => empty( $example['category'] ) ? __( 'Quickstart examples', 'newsletter-optin-box' ) : sanitize_text_field( $example['category'] ),
-			'image'       => isset( $example['image'] ) ? $example['image'] : 'welcome-widgets-menus',
-			'title'       => $title,
-			'description' => empty( $example['description'] ) ? '' : sanitize_text_field( $example['description'] ),
-			'keywords'    => empty( $example['keywords'] ) || ! is_array( $example['keywords'] ) ? array() : array_values( array_map( 'sanitize_text_field', $example['keywords'] ) ),
-			'tree'        => array(
-				$uuid => array(
-					'id'        => 0,
-					'uuid'      => $uuid,
-					'parent_id' => 0,
-					'children'  => array(),
-					'action_id' => $action_id,
-					'data'      => $rule,
-				),
-			),
-		);
-	}
-
-	/**
-	 * Prepares license details for the editor.
-	 *
-	 * @return array
-	 */
-	private static function prepare_license_for_editor() {
-		return array(
-			'key'          => class_exists( '\Noptin_COM' ) ? \Noptin_COM::get_active_license_key() : '',
-			'activate_url' => admin_url( 'admin.php?page=noptin-addons' ),
-			'upgrade_url'  => function_exists( 'noptin_get_upsell_url' ) ? noptin_get_upsell_url( 'pricing', 'license', 'automationrules' ) : 'https://noptin.com/pricing/',
-		);
+		self::preload_rest_api_paths( $paths );
 	}
 
 	/**
@@ -391,20 +297,7 @@ class Main {
 			}
 		}
 
-		$preload_data = array_reduce(
-			array_unique( $preload_paths ),
-			'rest_preload_api_request',
-			array()
-		);
-
-		wp_add_inline_script(
-			'wp-api-fetch',
-			sprintf(
-				'wp.apiFetch.use( wp.apiFetch.createPreloadingMiddleware( %s ) );',
-				wp_json_encode( $preload_data )
-			),
-			'after'
-		);
+		self::preload_rest_api_paths( $preload_paths );
 	}
 
 	/**
@@ -429,8 +322,20 @@ class Main {
 			$preload_paths[] = sprintf( '/noptin/v1/automation-rule-settings?action_id=%s&noptin_raw=true', $action_id );
 		}
 
+		self::preload_rest_api_paths( $preload_paths );
+	}
+
+	/**
+	 * Registers API preloads and the task schema shared by every automation route.
+	 *
+	 * @param string[] $paths REST paths matching the client store requests.
+	 */
+	private static function preload_rest_api_paths( $paths ) {
+		$paths[] = '/noptin/v1/tasks/collection_schema';
+
+		// This middleware runs before API Fetch adds _locale=user to requests.
 		$preload_data = array_reduce(
-			array_unique( $preload_paths ),
+			array_unique( $paths ),
 			'rest_preload_api_request',
 			array()
 		);
@@ -487,35 +392,6 @@ class Main {
 		$values = array_filter( array_unique( array_map( 'sanitize_text_field', (array) $values ) ) );
 
 		return array_slice( array_values( $values ), 0, $limit );
-	}
-
-	/**
-	 * Fetches triggers for the automation rule editor.
-	 *
-	 * @param \Noptin_Abstract_Trigger_Action[] $triggers The triggers.
-	 * @since 3.1.0
-	 */
-	private static function prepare_triggers_for_editor( $triggers ) {
-
-		$triggers_data = array();
-
-		foreach ( $triggers as $trigger ) {
-			if ( ! empty( $trigger->depricated ) ) {
-				continue;
-			}
-
-			$triggers_data[ $trigger->get_id() ] = array(
-				'name'                => $trigger->get_id(),
-				'label'               => $trigger->get_name(),
-				'description'         => $trigger->get_description(),
-				'image'               => $trigger->get_image(),
-				'category'            => $trigger->depricated ? '' : $trigger->category,
-				'featured'            => $trigger->featured,
-				'has_wizard_settings' => $trigger->has_wizard_settings(),
-			);
-		}
-
-		return $triggers_data;
 	}
 
 	/**

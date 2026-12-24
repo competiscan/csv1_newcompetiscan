@@ -113,16 +113,27 @@ class Email {
 		$post = get_post( $id );
 
 		// Abort if the post does not exist.
-		if ( empty( $post ) || ! in_array( $post->post_type, array( 'noptin-campaign' ), true ) ) {
+		if ( empty( $post ) ) {
+			$this->id = 0;
+			return false;
+		}
+
+		$is_revision = wp_is_post_revision( $post->ID );
+		// Campaign revisions are valid snapshots; ordinary post revisions are not emails.
+		if ( 'noptin-campaign' !== $post->post_type && ( ! $is_revision || 'noptin-campaign' !== get_post_type( $is_revision ) ) ) {
+			_doing_it_wrong(
+				__METHOD__,
+				sprintf( 'Cannot load post %1$d of type "%2$s" as an email. Expected post type "noptin-campaign". Caller: %3$s', (int) $post->ID, esc_html( $post->post_type ), esc_html( wp_debug_backtrace_summary() ) ),
+				'4.5.2'
+			);
 			$this->id = 0;
 			return false;
 		}
 
 		// Fetch campaign data. See: https://core.trac.wordpress.org/ticket/60314.
 		$data        = get_post_meta( $post->ID, 'campaign_data' );
-		$data        = wp_is_numeric_array( $data ) ? $data[0] : $data;
+		$data        = wp_is_numeric_array( $data ) ? ( $data[0] ?? false ) : $data;
 		$resave      = false;
-		$is_revision = wp_is_post_revision( $post->ID );
 
 		// If this is a revision and no data is found, try to fetch the parent data.
 		if ( $is_revision && empty( $data ) ) {
@@ -130,7 +141,7 @@ class Email {
 
 			if ( $parent ) {
 				$data = get_post_meta( $parent, 'campaign_data' );
-				$data = wp_is_numeric_array( $data ) ? $data[0] : $data;
+				$data = wp_is_numeric_array( $data ) ? ( $data[0] ?? false ) : $data;
 			}
 		}
 
@@ -174,6 +185,9 @@ class Email {
 		$this->created    = $post->post_date;
 		$this->content    = $post->post_content;
 		$this->type       = get_post_meta( $post->ID, 'campaign_type', true );
+		if ( $is_revision && ! $this->type ) {
+			$this->type = get_post_meta( $is_revision, 'campaign_type', true );
+		}
 		$this->author     = $post->post_author;
 		$this->menu_order = $post->menu_order;
 
@@ -209,15 +223,16 @@ class Email {
 			$resave                   = true;
 		}
 
-		if ( $is_revision ) {
-			$resave       = false;
-			$resave_title = false;
-		}
-
 		// Ensure we have a sender.
 		if ( ! isset( $this->options['email_sender'] ) ) {
 			$this->options['email_sender'] = $this->get_sender();
 			$resave                        = true;
+		}
+
+		// Loading a historical snapshot must never migrate it or its live parent.
+		if ( $is_revision ) {
+			$resave       = false;
+			$resave_title = false;
 		}
 
 		if ( $resave && 'auto-draft' !== $post->post_status ) {
@@ -266,8 +281,12 @@ class Email {
 		}
 
 		// Add sub-type to options array.
-		$key                   = $this->type . '_type';
-		$this->options[ $key ] = get_post_meta( $post->ID, $key, true );
+		$key = $this->type . '_type';
+		if ( $is_revision && ! metadata_exists( 'post', $post->ID, $key ) ) {
+			$this->options[ $key ] = $this->options[ $key ] ?? get_post_meta( $is_revision, $key, true );
+		} else {
+			$this->options[ $key ] = get_post_meta( $post->ID, $key, true );
+		}
 
 		// If CRON is not working properly, we need to check if the email is past the scheduled
 		// date and update its status.
@@ -390,7 +409,7 @@ class Email {
 	 * @return string
 	 */
 	public function get_sub_type() {
-		$sub_type = $this->get( $this->type . '_type' );
+		$sub_type = $this->options[ $this->type . '_type' ] ?? '';
 
 		if ( ! empty( $sub_type ) ) {
 			$sub_type = apply_filters( 'noptin_' . $this->type . '_email_sub_type_' . $sub_type, $sub_type, $this );
@@ -517,9 +536,15 @@ class Email {
 		if ( $this->is_mass_mail() && 'newsletter' !== $this->type ) {
 			do_action( 'noptin_before_send_email', $this, Main::$current_email_recipient );
 
+			// Track collection results for this email only. WordPress action counts are
+			// cumulative for the entire request, which can contain several scheduled emails.
+			$empty_collections_before_render     = did_action( 'noptin_collection_list_empty' );
+			$not_empty_collections_before_render = did_action( 'noptin_collection_list_not_empty' );
+
 			// Prepare campaign args.
 			$type            = $this->get_email_type();
 			$suffix          = empty( $GLOBALS['noptin_current_title_tag'] ) ? date_i18n( get_option( 'date_format' ) ) : noptin_parse_email_subject_tags( $GLOBALS['noptin_current_title_tag'] );
+			$suffix          = \Hizzle\Noptin\Core\Dynamic_Content_Tags::restore_literals( $suffix );
 			$email_meta_data = $GLOBALS['noptin_email_meta_data'] ?? array();
 			$email_meta_data = is_array( $email_meta_data ) ? $email_meta_data : array();
 			$args            = array_merge(
@@ -582,7 +607,10 @@ class Email {
 				return new \WP_Error( 'noptin_email_skipped', $GLOBALS['noptin_email_force_skip']['message'] );
 			}
 
-			if ( 1 < did_action( 'noptin_collection_list_empty' ) && ! did_action( 'noptin_collection_list_not_empty' ) ) {
+			$empty_collections     = did_action( 'noptin_collection_list_empty' ) - $empty_collections_before_render;
+			$not_empty_collections = did_action( 'noptin_collection_list_not_empty' ) - $not_empty_collections_before_render;
+
+			if ( 0 < $empty_collections && 0 === $not_empty_collections ) {
 				$should_break = apply_filters( 'noptin_email_skip_if_all_items_empty', (bool) $this->get( 'skip_if_all_items_empty' ), $this );
 
 				if ( $should_break ) {
@@ -652,12 +680,16 @@ class Email {
 				)
 			);
 
-			noptin_record_subscriber_activity(
+			// Preparation stops never reach the transport's send-attempt logger.
+			Logs\Main::create(
+				'send_skipped',
+				$this->id,
 				Main::$current_email_recipient['email'],
-				sprintf(
-					'Failed sending the campaign "%s". Error: "%s"',
-					$this->name,
-					$result->get_error_message()
+				null,
+				array(
+					'error'      => $result->get_error_message(),
+					'error_code' => $result->get_error_code(),
+					'stage'      => 'preparation',
 				)
 			);
 		}
@@ -860,7 +892,14 @@ class Email {
 
 		$prepared = array();
 		foreach ( $attachments as $attachment ) {
-			$attachment = $this->parse_attachment_file_path( trim( $attachment ) );
+			$attachment = trim( \Hizzle\Noptin\Core\Dynamic_Content_Tags::restore_literals( noptin_parse_email_subject_tags( trim( $attachment ) ) ) );
+
+			// Skip merge tags that resolve to an empty value.
+			if ( '' === $attachment ) {
+				continue;
+			}
+
+			$attachment = $this->parse_attachment_file_path( $attachment );
 
 			// Add if its not a remote file.
 			if ( ! $attachment['remote_file'] ) {
@@ -1305,6 +1344,18 @@ class Email {
 	 */
 	public function prepare_preview( $mode, $recipient ) {
 
+		if ( 'preview' === $mode ) {
+			// Start a fresh test context; never carry sample notices or visitor IDs
+			// from a prior preview into a different test destination.
+			unset( $recipient['test_data_notices'], $recipient['sid'], $recipient['uid'] );
+			foreach ( \Hizzle\Noptin\Objects\Store::filtered( array( 'object_type' => 'person' ) ) as $collection ) {
+				unset( $recipient[ $collection->type ] );
+			}
+
+			$GLOBALS['noptin_current_objects'] = array();
+			noptin()->emails->tags->smart_tags = null;
+		}
+
 		$recipient['cid']  = $this->id;
 		$recipient['mode'] = $mode;
 
@@ -1341,6 +1392,8 @@ class Email {
 	 */
 	public function duplicate( $override = array() ) {
 		$args = $this->to_array();
+		// Copies, including sequence children, require explicit activation.
+		$args['status'] = 'draft';
 
 		// Remove id.
 		unset( $args['id'] );
@@ -1360,7 +1413,7 @@ class Email {
 
 		// Duplicate any children.
 		if ( $this->supports( 'child_type' ) ) {
-			foreach ( $this->get_children() as $child ) {
+			foreach ( $this->get_children( 'any' ) as $child ) {
 				$child->duplicate( array( 'parent_id' => $duplicate->id ) );
 			}
 		}
@@ -1371,9 +1424,10 @@ class Email {
 	/**
 	 * Fetches the children of this email.
 	 *
+	 * @param string $post_status Child status, or any to include draft copies.
 	 * @return Email[]
 	 */
-	public function get_children() {
+	public function get_children( $post_status = 'publish' ) {
 
 		// Abort if id is not set.
 		if ( ! $this->exists() ) {
@@ -1384,6 +1438,7 @@ class Email {
 			array(
 				'post_type'   => 'noptin-campaign',
 				'post_parent' => $this->id,
+				'post_status' => $post_status,
 				'numberposts' => -1,
 			)
 		);
@@ -1480,10 +1535,11 @@ class Email {
 	 * Saves the email.
 	 */
 	public function save() {
+		$is_revision = $this->exists() && wp_is_post_revision( $this->id );
 
 		// Prepare post args.
 		$args = array(
-			'post_type'    => 'noptin-campaign',
+			'post_type'    => $is_revision ? 'revision' : 'noptin-campaign',
 			'post_parent'  => $this->parent_id,
 			'post_title'   => empty( $this->name ) ? $this->subject : $this->name,
 			'post_status'  => $this->status,
@@ -1503,6 +1559,14 @@ class Email {
 
 		// Store subtype in a separate meta key.
 		$args['meta_input'][ $this->type . '_type' ] = $this->get_sub_type();
+
+		// wp_update_post() uses update_post_meta(), which redirects revision metadata
+		// to the parent. Save snapshot metadata explicitly after updating the revision.
+		$revision_meta = array();
+		if ( $is_revision ) {
+			$revision_meta = $args['meta_input'];
+			unset( $args['meta_input'] );
+		}
 
 		// Slash data.
 		// WP expects all data to be slashed and will unslash it (fixes '\' character issues).
@@ -1540,6 +1604,9 @@ class Email {
 
 		// Schedule the email.
 		if ( is_int( $result ) && $result ) {
+			foreach ( $revision_meta as $key => $value ) {
+				update_metadata( 'post', $result, $key, map_deep( $value, 'addslashes_strings_only' ) );
+			}
 			$this->init( $result );
 
 			if ( 'future' === $this->status ) {
@@ -1592,10 +1659,10 @@ class Email {
 
 		// Return true if not yet saved.
 		if ( ! $this->exists() ) {
-			return Main::current_user_can_create_new_campaign();
+			return Main::current_user_can_create_new_campaign( $this->type );
 		}
 
-		return current_user_can( 'edit_post', $this->id );
+		return current_user_can( 'edit_post', $this->id ) && current_user_can_manage_noptin_campaign_type( get_post_meta( $this->id, 'campaign_type', true ) ?: 'newsletter' );
 	}
 
 	/**
@@ -1610,7 +1677,18 @@ class Email {
 			return false;
 		}
 
-		return current_user_can( 'delete_post', $this->id );
+		return current_user_can( 'delete_post', $this->id ) && current_user_can_manage_noptin_campaign_type( get_post_meta( $this->id, 'campaign_type', true ) ?: 'newsletter' );
+	}
+
+	/**
+	 * Checks if the current user can publish this email.
+	 *
+	 * @return bool
+	 */
+	public function current_user_can_publish() {
+		$post_type = get_post_type_object( 'noptin-campaign' );
+
+		return $this->exists() && $this->current_user_can_edit() && $post_type && current_user_can( $post_type->cap->publish_posts );
 	}
 
 	/**
@@ -1630,12 +1708,13 @@ class Email {
 	}
 
 	/**
-	 * Number of times the email has been sent.
+	 * Number of times the email has been successfully sent.
 	 *
 	 * @return int
 	 */
 	public function get_send_count() {
-		$total = (int) get_post_meta( $this->id, '_noptin_sends', true ) + (int) get_post_meta( $this->id, '_noptin_fails', true );
+		// Engagement rates use this total as their denominator; failed sends must stay excluded.
+		$total = (int) get_post_meta( $this->id, '_noptin_sends', true );
 		return apply_filters( 'noptin_email_recipients', $total, $this );
 	}
 
