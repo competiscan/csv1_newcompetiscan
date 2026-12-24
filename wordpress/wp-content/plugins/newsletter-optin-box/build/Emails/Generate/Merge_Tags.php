@@ -19,7 +19,7 @@ defined( 'ABSPATH' ) || exit;
  * @since 1.7.0
  * @ignore
  */
-class Merge_Tags extends \Hizzle\Noptin\Core\Dynamic_Content_Tags {
+class Merge_Tags extends \Noptin_Dynamic_Content_Tags {
 
 	/**
 	 * Filled if the email was triggered by an automation rule.
@@ -119,17 +119,6 @@ class Merge_Tags extends \Hizzle\Noptin\Core\Dynamic_Content_Tags {
 
 		$this->tags['unsubscribe_url'] = array(
 			'description' => __( 'The unsubscribe URL.', 'newsletter-optin-box' ),
-			'attributes'  => array(
-				'type' => array(
-					'el'      => 'select',
-					'label'   => __( 'Unsubscribe link', 'newsletter-optin-box' ),
-					'default' => '',
-					'options' => array_merge(
-						array( '' => __( 'All emails', 'newsletter-optin-box' ) ),
-						wp_list_pluck( (array) get_noptin_option( 'custom_unsubscribe_links', array() ), 'key', 'key' )
-					),
-				),
-			),
 			'callback'    => '\Hizzle\Noptin\Emails\Main::get_current_unsubscribe_url',
 		);
 
@@ -336,14 +325,7 @@ class Merge_Tags extends \Hizzle\Noptin\Core\Dynamic_Content_Tags {
 	public function noptin_url() {
 		return sprintf(
 			'<a target="_blank" href="%s">Noptin</a>',
-			esc_url(
-				noptin_get_upsell_url(
-					'https://noptin.com/',
-					'Powered By',
-					'Referrals',
-					'Noptin Email Footer'
-				)
-			)
+			noptin_get_upsell_url( 'https://noptin.com/', 'Powered By', 'Referrals' )
 		);
 	}
 
@@ -396,8 +378,6 @@ class Merge_Tags extends \Hizzle\Noptin\Core\Dynamic_Content_Tags {
 		$query = array(
 			'numberposts'         => ! empty( $args['limit'] ) ? intval( $args['limit'] ) : 10,
 			'post_type'           => $post_type,
-			// Keep protected posts out of legacy digests, as with collection lists.
-			'has_password'        => false,
 			'ignore_sticky_posts' => true,
 			'suppress_filters'    => true,
 		);
@@ -617,7 +597,7 @@ class Merge_Tags extends \Hizzle\Noptin\Core\Dynamic_Content_Tags {
 		$posts = get_posts( $query );
 
 		// Debug the query later.
-		if ( is_noptin_test_site() && ! empty( $GLOBALS['wpdb']->last_query ) ) {
+		if ( defined( 'NOPTIN_IS_TESTING' ) && NOPTIN_IS_TESTING && ! empty( $GLOBALS['wpdb']->last_query ) ) {
 			noptin_error_log( $query, 'Posts args' );
 			noptin_error_log( $GLOBALS['wpdb']->last_query, 'Posts query' );
 			noptin_error_log( count( $posts ), 'Posts posts' );

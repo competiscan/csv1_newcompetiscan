@@ -172,31 +172,33 @@ class Menu {
 
 		// Get license info.
 		$current_user = wp_get_current_user();
-		$catalog      = \Hizzle\Noptin\Extensions\Catalog::config();
 		$data         = array(
-			'config'        => $catalog,
-			'brand'         => noptin()->white_label->get_details(),
-			'dashboardURL'  => add_query_arg(
+			'brand'                => noptin()->white_label->get_details(),
+			'home_url'             => home_url(),
+			'dashboardURL'         => add_query_arg(
 				array(
 					'page' => 'noptin',
 				),
 				admin_url( 'admin.php' )
 			),
-			'emailSettings' => array(
+			'detectedIntegrations' => Main::get_detected_integrations(),
+			'crmConnections'       => Main::get_crm_connections(),
+			'ajaxUrl'              => admin_url( 'admin-ajax.php' ),
+			'updatesNonce'         => wp_create_nonce( 'updates' ),
+			'options'              => array_merge(
+				get_noptin_options(),
+				array(
+					'custom_fields' => array_values( get_noptin_custom_fields() ),
+				)
+			),
+			'plugins'              => self::get_installed_plugins(),
+			'emailSettings'        => array(
 				'from_email'        => array(
-					'el'          => 'input',
-					'section'     => 'emails',
-					'type'        => 'email',
-					'label'       => __( '"From" Email', 'newsletter-optin-box' ),
-					'description' => sprintf(
-						'%s <a href="%s" target="_blank" rel="noopener noreferrer">%s</a>',
-						sprintf(
-							'Use an email address on your own domain, such as newsletter@%s, to help improve deliverability. Avoid personal addresses such as @gmail.com or @yahoo.com, and authenticate your domain with your sending service.',
-							wp_parse_url( home_url(), PHP_URL_HOST )
-						),
-						esc_url( noptin_get_upsell_url( 'https://noptin.com/email-deliverability/', 'email-deliverability', 'setup-wizard' ) ),
-						__( 'Learn about email deliverability', 'newsletter-optin-box' )
-					),
+					'el'      => 'input',
+					'section' => 'emails',
+					'type'    => 'email',
+					'label'   => __( '"From" Email', 'newsletter-optin-box' ),
+					'tooltip' => __( 'How the sender email appears in outgoing emails. Leave this field blank if you are not able to send any emails.', 'newsletter-optin-box' ),
 				),
 
 				'from_name'         => array(
@@ -269,8 +271,8 @@ class Menu {
 					),
 				),
 			),
-			'userEmail'     => $current_user->user_email ?? '',
-			'emailSignup'   => (object) array_filter(
+			'userEmail'            => $current_user->user_email ?? '',
+			'emailSignup'          => (object) array_filter(
 				array(
 					'first_name' => $current_user->first_name ?? '',
 					'last_name'  => $current_user->last_name ?? '',
@@ -294,5 +296,34 @@ class Menu {
 			array( 'wp-components' ),
 			$config['version']
 		);
+	}
+
+	/**
+	 * Retrieves a list of installed plugins.
+	 *
+	 * @return array
+	 */
+	public static function get_installed_plugins() {
+
+		if ( ! function_exists( 'get_plugins' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		}
+
+		$plugins = array();
+
+		foreach ( get_plugins() as $filename => $data ) {
+			// Skip if does not have a directory.
+			if ( false === strpos( $filename, '/' ) ) {
+				continue;
+			}
+
+			$plugins[ basename( dirname( $filename ) ) ] = array(
+				'file_name' => $filename,
+				'name'      => $data['Name'],
+				'isActive'  => is_plugin_active( $filename ),
+			);
+		}
+
+		return $plugins;
 	}
 }

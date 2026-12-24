@@ -420,7 +420,7 @@ class Recurring extends \Noptin_Automated_Email_Type {
 			}
 
 			// Add days to today.
-			$next_send                      = gmdate( 'Y-m-d H:i:s', noptin_string_to_timestamp( "+$days days $time", self::current_local_wall_timestamp() ) );
+			$next_send                      = gmdate( 'Y-m-d H:i:s', strtotime( "+$days days $time" ) );
 			$campaign->options['next_send'] = $next_send;
 			return $campaign->save();
 		}
@@ -435,26 +435,6 @@ class Recurring extends \Noptin_Automated_Email_Type {
 	 */
 	public function on_delete_campaign( $campaign ) {
 		delete_noptin_background_action( $this->notification_hook, $campaign->id );
-	}
-
-	/**
-	 * Encode the site's current calendar time as UTC for wall-clock arithmetic.
-	 *
-	 * @return int Local wall-clock timestamp, not an absolute instant.
-	 */
-	private static function current_local_wall_timestamp() {
-		return noptin_string_to_timestamp( current_datetime()->format( 'Y-m-d H:i:s' ) );
-	}
-
-	/**
-	 * Convert a selected local calendar time using its historical timezone offset.
-	 *
-	 * @param int $timestamp Local wall-clock timestamp.
-	 * @return int|false Absolute UTC instant, or false for invalid input.
-	 */
-	private static function local_timestamp_to_gmt( $timestamp ) {
-		$date = \DateTimeImmutable::createFromFormat( '!Y-m-d H:i:s', gmdate( 'Y-m-d H:i:s', $timestamp ), wp_timezone() );
-		return $date ? $date->getTimestamp() : false;
 	}
 
 	/**
@@ -487,13 +467,12 @@ class Recurring extends \Noptin_Automated_Email_Type {
 		if ( empty( $time ) ) {
 			$time = $this->default_time();
 		}
-		$current_local = self::current_local_wall_timestamp();
 
 		// Calculate the next send date based on frequency.
 		$next_send = false;
 		switch ( $frequency ) {
 			case 'daily':
-				$next_send = noptin_string_to_timestamp( "+1 day $time", $last_checked_date ?? $current_local );
+				$next_send = noptin_string_to_timestamp( "+1 day $time", $last_checked_date );
 				break;
 
 			case 'weekly':
@@ -501,26 +480,27 @@ class Recurring extends \Noptin_Automated_Email_Type {
 				$days = array( 'sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday' );
 				$day  = $days[ (int) $day ] ?? 'sunday';
 
-				$next_send = noptin_string_to_timestamp( "next $day $time", $last_checked_date ?? $current_local );
+				$next_send = noptin_string_to_timestamp( "next $day $time", $last_checked_date );
 				break;
 
 			case 'monthly':
 				$date = is_numeric( $date ) ? $date : $this->default_date();
 
-				$next_month = (int) gmdate( 'n', $last_checked_date ?? $current_local );
-				$next_year  = (int) gmdate( 'Y', $last_checked_date ?? $current_local );
+				$next_month = (int) gmdate( 'n', $last_checked_date ?? time() );
+				$next_year  = (int) gmdate( 'Y', $last_checked_date ?? time() );
 
 				$last_day_of_month = (int) gmdate( 't', noptin_string_to_timestamp( "$next_year-$next_month-1" ) );
 
-				// Clamp this month's candidate without losing the user's selected day for the next month.
-				$candidate_date = min( $date, $last_day_of_month );
+				if ( $date > $last_day_of_month ) {
+					$date = $last_day_of_month;
+				}
 
 				// If we're rescheduling, and this is the first try, schedule in the same month...
 				if ( $is_rescheduling && ! $last_checked_date ) {
-					$next_send = noptin_string_to_timestamp( "$next_year-$next_month-$candidate_date $time" );
+					$next_send = noptin_string_to_timestamp( "$next_year-$next_month-$date $time" );
 
 					// ... unless the date is in the past.
-					if ( self::local_timestamp_to_gmt( $next_send ) < time() ) {
+					if ( $next_send < time() ) {
 						++$next_month;
 						if ( $next_month > 12 ) {
 							$next_month = 1;
@@ -548,29 +528,27 @@ class Recurring extends \Noptin_Automated_Email_Type {
 				break;
 
 			case 'yearly':
-				$year_day = empty( $year_day ) ? 1 : max( 1, min( 366, $year_day ) );
+				$year_day = $year_day ?? 1;
 
-				$send_year = (int) gmdate( 'Y', $last_checked_date ?? $current_local );
+				$send_year = (int) gmdate( 'Y', $last_checked_date ?? time() );
 
 				// If we're retrying, schedule in the next year.
 				if ( $tries ) {
 					++$send_year;
 				} else {
-					$send_year        = (int) gmdate( 'Y', $current_local );
-					$current_year_day = (int) gmdate( 'z', $current_local ) + 1;
+					$send_year        = (int) gmdate( 'Y', time() );
+					$current_year_day = (int) gmdate( 'z', time() ) + 1;
 
 					if ( $year_day < $current_year_day ) {
 						++$send_year;
 					}
 				}
 
-				$days_in_year = (int) gmdate( 'z', noptin_string_to_timestamp( "$send_year-12-31 $time" ) ) + 1;
-				$next_send = noptin_string_to_timestamp( "$send_year-01-01 $time" ) + ( min( $year_day, $days_in_year ) - 1 ) * DAY_IN_SECONDS;
+				$next_send = noptin_string_to_timestamp( "$send_year-01-01 $time" ) + ( $year_day - 1 ) * DAY_IN_SECONDS;
 				break;
 
 			case 'x_days':
-				// Existing imports and PHP callers may use intervals above the editor's maximum.
-				$x_days = empty( $x_days ) ? (int) $this->default_x_days() : max( 1, $x_days );
+				$x_days = $x_days ?? 14;
 
 				if ( $tries ) {
 					$next_send = noptin_string_to_timestamp( "+$x_days days $time", $last_checked_date );
@@ -578,17 +556,18 @@ class Recurring extends \Noptin_Automated_Email_Type {
 					$next_send = $campaign->get( 'next_send' );
 					$last_send = $campaign->get_last_send();
 
-					// Keep local wall time until schedule_campaign() converts it exactly once.
+					// Next send is saved in local time.
+					// Convert it to GMT.
 					if ( ! empty( $next_send ) ) {
-						$next_send = noptin_string_to_timestamp( $next_send );
+						$next_send = noptin_string_to_timestamp( $next_send ) - ( (float) get_option( 'gmt_offset' ) * HOUR_IN_SECONDS );
 					}
 
-					if ( empty( $next_send ) || self::local_timestamp_to_gmt( $next_send ) < time() ) {
-						$current_time = $current_local;
+					if ( empty( $next_send ) || $next_send < time() ) {
+						$current_time = time();
 						$seconds      = $x_days * DAY_IN_SECONDS;
 
-						if ( $is_rescheduling && ! empty( $last_send ) && ( $last_send + $seconds ) > time() ) {
-							$current_time = noptin_string_to_timestamp( wp_date( 'Y-m-d H:i:s', $last_send ) );
+						if ( $is_rescheduling && ! empty( $last_send ) && ( $last_send + $seconds ) > $current_time ) {
+							$current_time = $last_send;
 						}
 
 						$next_send = noptin_string_to_timestamp( "+$x_days days $time", $current_time );
@@ -635,11 +614,7 @@ class Recurring extends \Noptin_Automated_Email_Type {
 		// Calculate the next send date.
 		$next_send = $this->calculate_next_send_date( $campaign, $is_rescheduling );
 		if ( ! empty( $next_send ) ) {
-			$next_send = self::local_timestamp_to_gmt( $next_send );
-			if ( false === $next_send ) {
-				delete_post_meta( $campaign->id, '_noptin_next_send' );
-				return;
-			}
+			$next_send -= ( (float) get_option( 'gmt_offset' ) * HOUR_IN_SECONDS );
 			$next_send += MINUTE_IN_SECONDS; // Add a minute to avoid sending the email at the same time as the cron event.
 			schedule_noptin_background_action( $next_send, $this->notification_hook, $campaign->id );
 			update_post_meta( $campaign->id, '_noptin_next_send', $next_send );

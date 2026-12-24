@@ -428,7 +428,7 @@ function add_noptin_subscriber( $fields ) {
 
 		// Allow updating of existing subscribers.
 		if ( apply_filters( 'noptin_update_existing_subscriber', ! empty( $fields['update_existing'] ), $subscriber_id, $fields ) ) {
-			return update_noptin_subscriber( $subscriber_id, $fields, null, true );
+			return update_noptin_subscriber( $subscriber_id, $fields );
 		}
 
 		return (int) $subscriber_id;
@@ -443,13 +443,6 @@ function add_noptin_subscriber( $fields ) {
 	// Set default values.
 	$fields = prepare_noptin_subscriber_source_fields( $fields['source'] ?? 'manual', $fields );
 
-	// Upsert removals only apply to existing subscribers. Keep the initial values on creation.
-	foreach ( array_keys( $fields ) as $key ) {
-		if ( is_string( $key ) && '::remove' === substr( $key, -8 ) ) {
-			unset( $fields[ $key ] );
-		}
-	}
-
 	// Get the subscriber object.
 	$subscriber = noptin_get_subscriber();
 
@@ -459,12 +452,9 @@ function add_noptin_subscriber( $fields ) {
 	// Set the confirmation key.
 	$subscriber->set_confirm_key( md5( wp_generate_password( 100, true, true ) . uniqid() ) );
 
-	// Saved forms can override opt-in without changing other subscription sources.
-	$double_optin_override = \Hizzle\Noptin\Forms\Form::get_double_optin_override( $subscriber->get_source() );
-
 	// Set the subscriber status.
 	if ( empty( $fields['status'] ) ) {
-		$subscriber->set_status( ( $double_optin_override ?? get_noptin_option( 'double_optin', false ) ) ? 'pending' : 'subscribed' );
+		$subscriber->set_status( get_noptin_option( 'double_optin', false ) ? 'pending' : 'subscribed' );
 	}
 
 	// Backwards compatibility (status).
@@ -483,15 +473,10 @@ function add_noptin_subscriber( $fields ) {
 		return 'An error occurred';
 	}
 
-	// Do not set subscribed cookie for unsubscribed users.
-	$double_optin_enabled      = $double_optin_override ?? ( noptin_has_enabled_double_optin() || (bool) get_noptin_option( 'double_optin', false ) );
-	$can_set_subscriber_cookie = $subscriber->is_active() && ( ! $double_optin_enabled || $subscriber->get_confirmed() );
-	if ( $can_set_subscriber_cookie ) {
-		$_GET['noptin_key'] = $subscriber->get_confirm_key();
-	}
+	$_GET['noptin_key'] = $subscriber->get_confirm_key();
 
 	// Set cookie.
-	if ( $can_set_subscriber_cookie && ! headers_sent() && ! apply_filters( 'noptin_disable_cookies', false ) ) {
+	if ( ! headers_sent() && ! apply_filters( 'noptin_disable_cookies', false ) ) {
 		setcookie( 'noptin_email_subscribed', $subscriber->get_confirm_key(), time() + YEAR_IN_SECONDS, COOKIEPATH, COOKIE_DOMAIN );
 
 		$cookie = get_noptin_option( 'subscribers_cookie' );
@@ -505,58 +490,14 @@ function add_noptin_subscriber( $fields ) {
 add_action( 'noptin_checkbox_integration_process_submission', 'add_noptin_subscriber' );
 
 /**
- * Checks whether an email address uses a blocked domain or top-level domain.
- *
- * Domain rules (for example, example.com) also match subdomains. Rules that
- * begin with a dot (for example, .invalid) match the end of the domain.
- *
- * @since 3.4.6
- *
- * @param string $email Email address to check.
- * @return bool
- */
-function noptin_is_email_domain_blocked( $email ) {
-	if ( ! is_string( $email ) || false === strpos( $email, '@' ) ) {
-		return false;
-	}
-
-	$domain  = strtolower( substr( strrchr( $email, '@' ), 1 ) );
-	$blocked = noptin_parse_list( get_noptin_option( 'blocked_email_domains', '' ) );
-
-	foreach ( $blocked as $rule ) {
-		$rule = strtolower( trim( $rule ) );
-
-		// Accept pasted domains in the common @example.com and *.example.com forms.
-		$rule = ltrim( $rule, '@' );
-		$rule = ltrim( $rule, '*' );
-
-		if ( empty( $rule ) ) {
-			continue;
-		}
-
-		if ( '.' === $rule[0] ) {
-			if ( strlen( $domain ) > strlen( $rule ) && substr( $domain, -strlen( $rule ) ) === $rule ) {
-				return true;
-			}
-		} elseif ( $domain === $rule || substr( $domain, -( strlen( $rule ) + 1 ) ) === '.' . $rule ) {
-			return true;
-		}
-	}
-
-	return (bool) apply_filters( 'noptin_is_email_domain_blocked', false, $email, $domain, $blocked );
-}
-
-/**
  * Updates a Noptin subscriber
  *
- * @param int|string|\Hizzle\Noptin\Subscribers\Subscriber $subscriber_id Subscriber ID, email, confirm key, or object.
+ * @param int|string|\Hizzle\Noptin\Subscribers\Subscriber $subscriber Subscriber ID, email, confirm key, or object.
  * @param array $to_update The subscriber fields to update.
- * @param string|int|null $subscription_source Current subscription request source. Null keeps ordinary update behavior.
- * @param bool $merge_multi_values Whether to append multi-value fields and apply explicit removals.
  * @access  public
  * @since   1.2.3
  */
-function update_noptin_subscriber( $subscriber_id, $to_update = array(), $subscription_source = null, $merge_multi_values = false ) {
+function update_noptin_subscriber( $subscriber_id, $to_update = array() ) {
 
 	// Get the subscriber object.
 	$subscriber = noptin_get_subscriber( $subscriber_id );
@@ -574,57 +515,11 @@ function update_noptin_subscriber( $subscriber_id, $to_update = array(), $subscr
 		}
 	}
 
-	$requires_confirmation = false;
-	if ( null !== $subscription_source ) {
-		$optin_override = \Hizzle\Noptin\Forms\Form::get_double_optin_override( $subscription_source );
-
-		// A subscription request must not demote subscribed contacts or confirm pending ones.
-		$to_update['status'] = $subscriber->get_status();
-		// Reapplying confirmed=true invokes a setter that would reactivate inactive contacts.
-		unset( $to_update['confirmed'] );
-
-		if ( 'unsubscribed' === $subscriber->get_status() ) {
-			$requires_confirmation = $optin_override ?? noptin_has_enabled_double_optin();
-			$to_update['status']   = $requires_confirmation ? 'pending' : 'subscribed';
-
-			if ( $requires_confirmation ) {
-				$to_update['confirmed'] = false;
-			}
-		}
-	}
-
 	// Set the subscriber properties.
-	$to_update = wp_unslash( $to_update );
-	if ( $merge_multi_values ) {
-		foreach ( $subscriber->get_collection()->get_props() as $prop ) {
-			if ( $prop->readonly || ! $prop->is_meta_key || ! $prop->is_meta_key_multiple ) {
-				continue;
-			}
+	$subscriber->set_props( wp_unslash( $to_update ) );
 
-			$name = $prop->name;
-			if ( isset( $to_update[ $name ] ) ) {
-				// Add these values to the subscriber's pending values. The set_props()
-				// call below then adds any explicit ::add values to the same list.
-				$subscriber->set( $name . '::add', $to_update[ $name ] );
-				unset( $to_update[ $name ] );
-			}
-		}
-	}
-	$subscriber->set_props( $to_update );
-
-	if ( null !== $subscription_source ) {
-		foreach ( prepare_noptin_subscriber_source_fields( $subscription_source, array() ) as $merge_tag => $to_add ) {
-			$subscriber->set( $merge_tag . '::add', $to_add );
-		}
-	}
-
-	// Send confirmation only after a successful resubscription save.
-	$result = $subscriber->save();
-	if ( ! is_wp_error( $result ) && $requires_confirmation ) {
-		send_new_noptin_subscriber_double_optin_email( $subscriber->get_id() );
-	}
-
-	return $result;
+	// Save the subscriber.
+	return $subscriber->save();
 }
 
 /**
@@ -894,16 +789,17 @@ function noptin_has_enabled_double_optin() {
 function send_new_noptin_subscriber_double_optin_email( $id, $force = false ) {
 
 	// Don't send double opt-in emails for imported subscribers.
-	if ( 'import' === ( $GLOBALS['noptin_subscribers_batch_action'] ?? null ) && doing_action( 'noptin_subscriber_created' ) ) {
+	if ( did_action( 'noptin_subscribers_before_import_item' ) && doing_action( 'noptin_subscriber_created' ) ) {
+		return false;
+	}
+
+	// Abort if double opt-in is disabled.
+	$double_optin = noptin_has_enabled_double_optin() && ! use_custom_noptin_double_optin_email();
+	if ( empty( $double_optin ) && doing_action( 'noptin_subscriber_created' ) ) {
 		return false;
 	}
 
 	$subscriber = noptin_get_subscriber( $id );
-
-	// Automatic delivery follows saved subscriber state, not mutable form/global settings.
-	if ( use_custom_noptin_double_optin_email() ) {
-		return false;
-	}
 
 	// Abort if the subscriber is missing or confirmed.
 	if ( ! $subscriber->exists() || $subscriber->get_confirmed() ) {
@@ -914,15 +810,10 @@ function send_new_noptin_subscriber_double_optin_email( $id, $force = false ) {
 		return false;
 	}
 
-	// Preference-only records can suppress confirmation for their creation request.
-	if ( ! apply_filters( 'noptin_should_send_double_optin_email', true, $subscriber, $force ) ) {
-		return false;
-	}
-
 	$defaults = get_default_noptin_subscriber_double_optin_email();
-	$content  = get_noptin_option( 'double_optin_email_body', $defaults['email_body'], true );
+	$content  = get_noptin_option( 'double_optin_email_body', $defaults['email_body'] );
 	$content .= '<p>[[button url="[[confirmation_url]]" text="[[confirmation_text]]"]]</p>';
-	$content .= get_noptin_option( 'double_optin_after_cta_text', $defaults['after_cta_text'], true );
+	$content .= get_noptin_option( 'double_optin_after_cta_text', $defaults['after_cta_text'] );
 
 	// Handle custom merge tags.
 	$url  = $subscriber->get_confirm_subscription_url();
@@ -931,7 +822,7 @@ function send_new_noptin_subscriber_double_optin_email( $id, $force = false ) {
 	$merge_tags = array(
 		'confirmation_link' => $link,
 		'confirmation_url'  => $url,
-		'confirmation_text' => get_noptin_option( 'double_optin_cta_text', $defaults['cta_text'], true ),
+		'confirmation_text' => get_noptin_option( 'double_optin_cta_text', $defaults['cta_text'] ),
 	);
 
 	foreach ( $merge_tags as $key => $value ) {
@@ -944,8 +835,8 @@ function send_new_noptin_subscriber_double_optin_email( $id, $force = false ) {
 		'type'        => 'normal',
 		'content'     => wpautop( trim( $content ) ),
 		'template'    => get_noptin_option( 'email_template', 'paste' ),
-		'heading'     => get_noptin_option( 'double_optin_hero_text', $defaults['hero_text'], true ),
-		'footer_text' => get_noptin_option( 'double_optin_permission_text', $defaults['permission_text'], true ),
+		'heading'     => get_noptin_option( 'double_optin_hero_text', $defaults['hero_text'] ),
+		'footer_text' => get_noptin_option( 'double_optin_permission_text', $defaults['permission_text'] ),
 	);
 
 	\Hizzle\Noptin\Emails\Main::init_current_email_recipient(
@@ -959,7 +850,7 @@ function send_new_noptin_subscriber_double_optin_email( $id, $force = false ) {
 
 	$generator     = new \Hizzle\Noptin\Emails\Generate\Generator();
 	$email_body    = $generator->generate( $args );
-	$email_subject = noptin_parse_email_subject_tags( get_noptin_option( 'double_optin_email_subject', $defaults['email_subject'], true ) );
+	$email_subject = noptin_parse_email_subject_tags( get_noptin_option( 'double_optin_email_subject', $defaults['email_subject'] ) );
 
 	do_action( 'noptin_unregister_temporary_merge_tags' );
 
@@ -1309,8 +1200,6 @@ function get_noptin_subscriber_smart_tags() {
 				'example'     => $prop->name . ' default=""',
 				'options'     => false,
 				'is_multiple' => $prop->is_meta_key && $prop->is_meta_key_multiple,
-				// Suggestions must not turn open-ended tags into an enum-backed segment.
-				'suggestions' => $prop->is_tokens ? $prop->get_token_suggestions() : array(),
 				'group'       => __( 'Subscriber', 'newsletter-optin-box' ),
 			);
 
@@ -1375,7 +1264,6 @@ function get_noptin_subscriber_smart_tag( $merge_tag ) {
 		'merge_tag'   => $prop->name,
 		'options'     => false,
 		'is_multiple' => $prop->is_meta_key && $prop->is_meta_key_multiple,
-		'suggestions' => $prop->is_tokens ? $prop->get_token_suggestions() : array(),
 	);
 
 	if ( is_callable( $prop->enum ) ) {
@@ -1487,14 +1375,30 @@ function noptin_get_subscription_sources() {
 }
 
 /**
- * Deprecated subscriber activity logger. No activity is recorded.
+ * Records a subscriber's activity.
  *
- * @deprecated 4.6.0
  * @param string $email_address
  * @param string $activity The activity to record.
  */
 function noptin_record_subscriber_activity( $email_address, $activity ) {
-	_deprecated_function( __FUNCTION__, '4.6.0' );
+
+	// Get the subscriber.
+	$subscriber = noptin_get_subscriber( $email_address );
+
+	if ( ! $subscriber->exists() && ( ! is_string( $email_address ) || ! is_email( $email_address ) ) ) {
+		return;
+	}
+
+	if ( $subscriber->exists() ) {
+		$email_address = $subscriber->get_email();
+	}
+
+	do_action( 'noptin_record_subscriber_activity', $email_address, $activity, $subscriber );
+
+	if ( $subscriber->exists() ) {
+		$subscriber->record_activity( $activity );
+		$subscriber->save();
+	}
 }
 
 /**
@@ -1520,7 +1424,6 @@ function noptin_get_subscriber_statuses() {
 			'unsubscribed' => __( 'Unsubscribed', 'newsletter-optin-box' ),
 			'inactive'     => __( 'Inactive', 'newsletter-optin-box' ),
 			'bounced'      => __( 'Bounced', 'newsletter-optin-box' ),
-			'complained'   => __( 'Complained', 'newsletter-optin-box' ),
 			'blocked'      => __( 'Blocked', 'newsletter-optin-box' ),
 		)
 	);

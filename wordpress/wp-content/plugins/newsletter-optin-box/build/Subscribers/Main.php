@@ -30,8 +30,6 @@ class Main {
 		add_action( 'noptin_pre_load_actions_page', __NAMESPACE__ . '\Actions::init' );
 		add_action( 'noptin_subscribers_before_prepare_query', __CLASS__ . '::hide_blocked_subscribers' );
 		add_action( 'noptin_recalculate_subscriber_engagement_rate', __CLASS__ . '::recalculate_subscriber_engagement_rate' );
-		add_action( 'noptin_migrate_subscriber_activity', __CLASS__ . '::migrate_subscriber_activity' );
-		add_action( 'noptin_schedule_migrate_subscriber_activity', __CLASS__ . '::schedule_migrate_subscriber_activity' );
 		add_action( 'noptin_send_confirmation_email', array( __CLASS__, 'send_confirmation_email' ) );
 		// Activate deferred automation rule tasks after subscriber confirmation.
 		add_action( 'noptin_subscriber_status_set_to_subscribed', array( __CLASS__, 'activate_deferred_subscriber_tasks' ), 20, 2 );
@@ -52,9 +50,6 @@ class Main {
 
 		// Initialize the manage preferences class.
 		Manage_Preferences::init();
-
-		// Custom unsubscribe links.
-		Unsubscribe_Links::init();
 
 		// Initialize the bounce handler.
 		Bounce_Handler::init();
@@ -118,19 +113,7 @@ class Main {
 			return $should_fire;
 		}
 
-		$ignore = array(
-			'activity',
-			'date_modified',
-			'date_created',
-			'confirm_key',
-			'total_emails_sent',
-			'total_emails_opened',
-			'total_links_clicked',
-			'last_email_sent_date',
-			'last_email_opened_date',
-			'last_email_clicked_date',
-			'email_engagement_score',
-		);
+		$ignore = array( 'activity', 'date_modified', 'date_created', 'confirm_key' );
 
 		// Abort if all keys in the changes are in the ignore list.
 		if ( empty( array_diff( $changed_keys, $ignore ) ) ) {
@@ -194,7 +177,7 @@ class Main {
 			'noptin',
 			esc_html__( 'Email Subscribers', 'newsletter-optin-box' ),
 			esc_html__( 'Subscribers', 'newsletter-optin-box' ),
-			get_noptin_collection_capability( 'subscribers' ),
+			get_noptin_capability(),
 			'noptin-subscribers',
 			$is_field_page ? __CLASS__ . '::render_field_page' : '\Hizzle\WordPress\ScriptManager::render_collection'
 		);
@@ -212,7 +195,7 @@ class Main {
 	 * Renders the fields admin page.
 	 */
 	public static function render_field_page() {
-		if ( ! current_user_can( get_noptin_collection_capability( 'subscribers' ) ) ) {
+		if ( ! current_user_can_manage_noptin() ) {
 			return;
 		}
 
@@ -303,7 +286,7 @@ class Main {
 	/**
 	 * Returns available fields for the field manager navigation menu.
 	 *
-	 * @return array<int, array<string, string|bool>>
+	 * @return array<int, array<string, string>>
 	 */
 	private static function get_field_manager_fields() {
 		$fields   = array();
@@ -315,15 +298,11 @@ class Main {
 				continue;
 			}
 
-			$label      = ! empty( $field['label'] ) ? wp_strip_all_tags( $field['label'] ) : $merge_tag;
-			$definition = get_noptin_custom_field( $merge_tag );
+			$label = ! empty( $field['label'] ) ? wp_strip_all_tags( $field['label'] ) : $merge_tag;
 
 			$fields[] = array(
-				'value'     => (string) $merge_tag,
-				'label'     => (string) $label,
-				'canManage' => Fields_REST_API::is_manageable_segment( $merge_tag ),
-				'type'      => $definition['type'] ?? '',
-				'visible'   => ! empty( $definition['visible'] ),
+				'value' => (string) $merge_tag,
+				'label' => (string) $label,
 			);
 		}
 
@@ -338,13 +317,11 @@ class Main {
 	 */
 	public static function filter_admin_tools( $tools ) {
 		$tools['send_confirmation_emails'] = array(
-			'type'        => 'background',
-			'title'       => __( 'Send Confirmation Emails', 'newsletter-optin-box' ),
-			'description' => __( 'Send confirmation emails to all unconfirmed subscribers.', 'newsletter-optin-box' ),
-			'icon'        => 'email-alt',
-			'ajax_action' => 'noptin_send_confirmation_emails',
-			'button'      => array( 'text' => __( 'Send', 'newsletter-optin-box' ) ),
-			'confirm'     => __( 'Are you sure you want to send confirmation emails to all unconfirmed subscribers?', 'newsletter-optin-box' ),
+			'name'    => __( 'Send Confirmation Emails', 'newsletter-optin-box' ),
+			'button'  => __( 'Send', 'newsletter-optin-box' ),
+			'desc'    => __( 'Send confirmation emails to all unconfirmed subscribers.', 'newsletter-optin-box' ),
+			'url'     => wp_nonce_url( add_query_arg( 'noptin_admin_action', 'noptin_send_confirmation_emails' ), 'noptin-send-confirmation-emails' ),
+			'confirm' => __( 'Are you sure you want to send confirmation emails to all unconfirmed subscribers?', 'newsletter-optin-box' ),
 		);
 
 		return $tools;
@@ -354,6 +331,16 @@ class Main {
 	 * Sends confirmation emails to unconfirmed subscribers.
 	 */
 	public static function send_confirmation_emails() {
+
+		// Only admins should be able to do this.
+		if ( ! current_user_can_manage_noptin() || empty( $_GET['_wpnonce'] ) ) {
+			return;
+		}
+
+		if ( ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ) ), 'noptin-send-confirmation-emails' ) ) {
+			return;
+		}
+
 		// Fetch unconfirmed subscribers.
 		$subscribers = noptin_get_subscribers(
 			array(
@@ -364,7 +351,8 @@ class Main {
 		);
 
 		if ( empty( $subscribers ) ) {
-			\Hizzle\Noptin\Admin\Tools::send_response( true, 'No unconfirmed subscribers found.' );
+			noptin()->admin->show_success( 'No unconfirmed subscribers found.' );
+			return;
 		}
 
 		// Schedule sending of confirmation emails.
@@ -377,12 +365,12 @@ class Main {
 			);
 		}
 
-		$message = sprintf(
-			'Scheduled sending of confirmation emails to %s unconfirmed subscribers.',
-			count( $subscribers )
+		noptin()->admin->show_success(
+			sprintf(
+				'Scheduled sending of confirmation emails to %s unconfirmed subscribers.',
+				count( $subscribers )
+			)
 		);
-
-		\Hizzle\Noptin\Admin\Tools::send_response( true, $message );
 	}
 
 	/**
@@ -474,64 +462,6 @@ class Main {
 	}
 
 	/**
-	 * Queue one page of per-subscriber migration tasks, matching engagement-rate migration tasks.
-	 *
-	 * @param int $offset First subscriber offset for this scheduler task.
-	 * @throws \Exception When reading subscribers or scheduling tasks fails.
-	 */
-	public static function schedule_migrate_subscriber_activity( $offset = 0 ) {
-		global $wpdb;
-
-		$offset      = absint( $offset );
-		$limit       = 100;
-		$table       = noptin_get_subscriber( 0 )->get_collection()->get_db_table_name();
-		$subscribers = $wpdb->get_results( $wpdb->prepare( 'SELECT id, email FROM %i ORDER BY id ASC LIMIT %d OFFSET %d', $table, $limit, $offset ) );
-
-		if ( $wpdb->last_error ) {
-			throw new \Exception( esc_html( $wpdb->last_error ) );
-		}
-
-		foreach ( $subscribers as $subscriber ) {
-			$task = create_noptin_background_task(
-				array(
-					'hook'       => 'noptin_migrate_subscriber_activity',
-					'args'       => array( $subscriber->id ),
-					'lookup_key' => $subscriber->email,
-				)
-			);
-
-			if ( is_wp_error( $task ) || ! $task || ! $task->exists() ) {
-				throw new \Exception( 'Could not schedule subscriber activity migration.' );
-			}
-		}
-	}
-
-	/**
-	 * Backfill one subscriber's historical lifecycle logs using the normal task retry mechanism.
-	 *
-	 * @param int $subscriber_id Subscriber ID.
-	 * @throws \Exception When reading or migrating the subscriber fails.
-	 */
-	public static function migrate_subscriber_activity( $subscriber_id ) {
-		global $wpdb;
-
-		$subscriber = noptin()->db()->get( $subscriber_id, 'subscribers' );
-		if ( is_wp_error( $subscriber ) ) {
-			// Deleted subscribers need no backfill; other failures must remain retryable.
-			if ( ! $wpdb->last_error && 'noptin_subscriber_not_found' === $subscriber->get_error_code() ) {
-				return;
-			}
-
-			throw new \Exception( esc_html( $subscriber->get_error_message() ) );
-		}
-
-		$result = $subscriber->migrate_activity();
-		if ( is_wp_error( $result ) ) {
-			throw new \Exception( esc_html( $result->get_error_message() ) );
-		}
-	}
-
-	/**
 	 * Recalculates the subscriber engagement rate.
 	 *
 	 * @param int $subscriber_id The subscriber ID.
@@ -554,7 +484,6 @@ class Main {
         			MAX(date_created) as last_date
 				FROM {$wpdb->prefix}noptin_email_logs
     			WHERE email = %s AND activity IN ('send', 'open', 'click')
-				AND (activity <> 'send' OR activity_info IS NULL OR activity_info <> '0')
     			GROUP BY activity
 				",
 				$subscriber->get_email()

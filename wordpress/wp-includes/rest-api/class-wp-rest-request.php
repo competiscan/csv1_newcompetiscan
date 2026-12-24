@@ -25,54 +25,6 @@
  * @since 4.4.0
  *
  * @link https://www.php.net/manual/en/class.arrayaccess.php
- *
- * @phpstan-import-type Endpoint_Arg from WP_REST_Server
- *
- * @phpstan-type Attributes array{
- *     methods?: array<uppercase-string, true>,
- *     callback?: callable|null,
- *     permission_callback?: callable|null,
- *     validate_callback?: callable|null,
- *     args?: array<non-empty-string, Endpoint_Arg>,
- *     accept_json?: bool,
- *     accept_raw?: bool,
- *     show_in_index?: bool,
- *     allow_batch?: array{v1?: bool}|false,
- *     ...
- * }
- * @phpstan-type File_Param array{
- *     name: non-empty-string,
- *     type: string,
- *     size: non-negative-int,
- *     tmp_name: non-empty-string,
- *     error: 0,
- *     full_path?: non-empty-string,
- * }|array{
- *     name: string,
- *     type: string,
- *     size: non-negative-int,
- *     tmp_name: string,
- *     error: int<1, 8>,
- *     full_path?: string,
- * }|array{
- *     name: array<mixed>,
- *     type: array<mixed>,
- *     size: array<mixed>,
- *     tmp_name: array<mixed>,
- *     error: array<mixed>,
- *     full_path?: array<mixed>,
- * }
- * @phpstan-type Parameter_Type 'URL'|'GET'|'POST'|'FILES'|'JSON'|'defaults'
- * @phpstan-type Params array{
- *     URL: array<string, mixed>,
- *     GET: array<mixed>,
- *     POST: array<mixed>,
- *     FILES: array<string, File_Param>,
- *     JSON: array<mixed>|string|int|float|bool|null,
- *     defaults: array<string, mixed>,
- * }
- *
- * @phpstan-implements ArrayAccess<string, mixed>
  */
 #[AllowDynamicProperties]
 class WP_REST_Request implements ArrayAccess {
@@ -82,7 +34,6 @@ class WP_REST_Request implements ArrayAccess {
 	 *
 	 * @since 4.4.0
 	 * @var string
-	 * @phpstan-var uppercase-string
 	 */
 	protected $method = '';
 
@@ -93,8 +44,7 @@ class WP_REST_Request implements ArrayAccess {
 	 * superglobals when being created from the global scope.
 	 *
 	 * @since 4.4.0
-	 * @var array<string, mixed> Contains GET, POST and FILES keys mapping to arrays of data.
-	 * @phpstan-var Params
+	 * @var array Contains GET, POST and FILES keys mapping to arrays of data.
 	 */
 	protected $params;
 
@@ -102,8 +52,7 @@ class WP_REST_Request implements ArrayAccess {
 	 * HTTP headers for the request.
 	 *
 	 * @since 4.4.0
-	 * @var array<string, string[]> Map of key to list of values. Key is always lowercase, as per HTTP specification.
-	 * @phpstan-var array<lowercase-string, string[]>
+	 * @var array Map of key to value. Key is always lowercase, as per HTTP specification.
 	 */
 	protected $headers = array();
 
@@ -111,7 +60,7 @@ class WP_REST_Request implements ArrayAccess {
 	 * Body data.
 	 *
 	 * @since 4.4.0
-	 * @var string|null Binary data from the request, or null if no body has been set.
+	 * @var string Binary data from the request.
 	 */
 	protected $body = null;
 
@@ -130,8 +79,7 @@ class WP_REST_Request implements ArrayAccess {
 	 * containing the callback as well as the valid methods for the route.
 	 *
 	 * @since 4.4.0
-	 * @var array<string, mixed> Attributes for the request.
-	 * @phpstan-var Attributes
+	 * @var array Attributes for the request.
 	 */
 	protected $attributes = array();
 
@@ -158,11 +106,9 @@ class WP_REST_Request implements ArrayAccess {
 	 *
 	 * @since 4.4.0
 	 *
-	 * @param string               $method     Optional. Request method. Default empty.
-	 * @param string               $route      Optional. Request route. Default empty.
-	 * @param array<string, mixed> $attributes Optional. Request attributes. Default empty array.
-	 *
-	 * @phpstan-param Attributes $attributes
+	 * @param string $method     Optional. Request method. Default empty.
+	 * @param string $route      Optional. Request route. Default empty.
+	 * @param array  $attributes Optional. Request attributes. Default empty array.
 	 */
 	public function __construct( $method = '', $route = '', $attributes = array() ) {
 		$this->params = array(
@@ -188,8 +134,6 @@ class WP_REST_Request implements ArrayAccess {
 	 * @since 4.4.0
 	 *
 	 * @return string HTTP method.
-	 *
-	 * @phpstan-return uppercase-string
 	 */
 	public function get_method() {
 		return $this->method;
@@ -211,9 +155,7 @@ class WP_REST_Request implements ArrayAccess {
 	 *
 	 * @since 4.4.0
 	 *
-	 * @return array<string, string[]> Map of key to list of values. Key is always lowercase, as per HTTP specification.
-	 *
-	 * @phpstan-return array<lowercase-string, string[]>
+	 * @return array Map of key to value. Key is always lowercase, as per HTTP specification.
 	 */
 	public function get_headers() {
 		return $this->headers;
@@ -248,8 +190,6 @@ class WP_REST_Request implements ArrayAccess {
 	 *
 	 * @param string $key Header name.
 	 * @return string Canonicalized name.
-	 *
-	 * @phpstan-return lowercase-string
 	 */
 	public static function canonicalize_header_name( $key ) {
 		$key = strtolower( $key );
@@ -271,7 +211,7 @@ class WP_REST_Request implements ArrayAccess {
 	 * @return string|null String value if set, null otherwise.
 	 */
 	public function get_header( $key ) {
-		$key = static::canonicalize_header_name( $key );
+		$key = $this->canonicalize_header_name( $key );
 
 		if ( ! isset( $this->headers[ $key ] ) ) {
 			return null;
@@ -286,10 +226,10 @@ class WP_REST_Request implements ArrayAccess {
 	 * @since 4.4.0
 	 *
 	 * @param string $key Header name, will be canonicalized to lowercase.
-	 * @return string[]|null List of string values if set, null otherwise.
+	 * @return array|null List of string values if set, null otherwise.
 	 */
 	public function get_header_as_array( $key ) {
-		$key = static::canonicalize_header_name( $key );
+		$key = $this->canonicalize_header_name( $key );
 
 		if ( ! isset( $this->headers[ $key ] ) ) {
 			return null;
@@ -303,11 +243,11 @@ class WP_REST_Request implements ArrayAccess {
 	 *
 	 * @since 4.4.0
 	 *
-	 * @param string          $key   Header name.
-	 * @param string|string[] $value Header value, or list of values.
+	 * @param string $key   Header name.
+	 * @param string $value Header value, or list of values.
 	 */
 	public function set_header( $key, $value ) {
-		$key   = static::canonicalize_header_name( $key );
+		$key   = $this->canonicalize_header_name( $key );
 		$value = (array) $value;
 
 		$this->headers[ $key ] = $value;
@@ -318,14 +258,18 @@ class WP_REST_Request implements ArrayAccess {
 	 *
 	 * @since 4.4.0
 	 *
-	 * @param string          $key   Header name.
-	 * @param string|string[] $value Header value, or list of values.
+	 * @param string $key   Header name.
+	 * @param string $value Header value, or list of values.
 	 */
 	public function add_header( $key, $value ) {
-		$key   = static::canonicalize_header_name( $key );
+		$key   = $this->canonicalize_header_name( $key );
 		$value = (array) $value;
 
-		$this->headers[ $key ] = array_merge( $this->headers[ $key ] ?? array(), $value );
+		if ( ! isset( $this->headers[ $key ] ) ) {
+			$this->headers[ $key ] = array();
+		}
+
+		$this->headers[ $key ] = array_merge( $this->headers[ $key ], $value );
 	}
 
 	/**
@@ -336,7 +280,7 @@ class WP_REST_Request implements ArrayAccess {
 	 * @param string $key Header name.
 	 */
 	public function remove_header( $key ) {
-		$key = static::canonicalize_header_name( $key );
+		$key = $this->canonicalize_header_name( $key );
 		unset( $this->headers[ $key ] );
 	}
 
@@ -345,8 +289,8 @@ class WP_REST_Request implements ArrayAccess {
 	 *
 	 * @since 4.4.0
 	 *
-	 * @param array<string, string|string[]> $headers  Map of header name to value, or list of values.
-	 * @param bool                           $override If true, replace the request's headers. Otherwise, merge with existing.
+	 * @param array $headers  Map of header name to value.
+	 * @param bool  $override If true, replace the request's headers. Otherwise, merge with existing.
 	 */
 	public function set_headers( $headers, $override = true ) {
 		if ( true === $override ) {
@@ -363,16 +307,9 @@ class WP_REST_Request implements ArrayAccess {
 	 *
 	 * @since 4.4.0
 	 *
-	 * @return array|null {
-	 *     The parsed Content-Type header, or null when no valid Content-Type
-	 *     header was available.
-	 *
-	 *     @type string $value      Media type, lowercased, such as `application/json`.
-	 *     @type string $type       Top-level type, such as `application`.
-	 *     @type string $subtype    Subtype, such as `json`.
-	 *     @type string $parameters Parameters following the media type, such as
-	 *                              `charset=UTF-8`. Empty string if none.
-	 * }
+	 * @return array|null Map containing 'value' and 'parameters' keys
+	 *                    or null when no valid Content-Type header was
+	 *                    available.
 	 */
 	public function get_content_type() {
 		$value = $this->get_header( 'Content-Type' );
@@ -420,8 +357,6 @@ class WP_REST_Request implements ArrayAccess {
 	 * @since 4.4.0
 	 *
 	 * @return string[] Array of types to check, in order of priority.
-	 *
-	 * @phpstan-return list<Parameter_Type>
 	 */
 	protected function get_parameter_order() {
 		$order = array();
@@ -458,8 +393,6 @@ class WP_REST_Request implements ArrayAccess {
 		 *
 		 * @param string[]        $order   Array of types to check, in order of priority.
 		 * @param WP_REST_Request $request The request object.
-		 *
-		 * @phpstan-param list<Parameter_Type> $order
 		 */
 		return apply_filters( 'rest_request_parameter_order', $order, $this );
 	}
@@ -544,7 +477,7 @@ class WP_REST_Request implements ArrayAccess {
 	 *
 	 * @since 4.4.0
 	 *
-	 * @return array<mixed> Map of key to value.
+	 * @return array Map of key to value.
 	 */
 	public function get_params() {
 		$order = $this->get_parameter_order();
@@ -576,7 +509,7 @@ class WP_REST_Request implements ArrayAccess {
 	 *
 	 * @since 4.4.0
 	 *
-	 * @return array<string, mixed> Parameter map of key to value.
+	 * @return array Parameter map of key to value.
 	 */
 	public function get_url_params() {
 		return $this->params['URL'];
@@ -589,7 +522,7 @@ class WP_REST_Request implements ArrayAccess {
 	 *
 	 * @since 4.4.0
 	 *
-	 * @param array<string, mixed> $params Parameter map of key to value.
+	 * @param array $params Parameter map of key to value.
 	 */
 	public function set_url_params( $params ) {
 		$this->params['URL'] = $params;
@@ -602,7 +535,7 @@ class WP_REST_Request implements ArrayAccess {
 	 *
 	 * @since 4.4.0
 	 *
-	 * @return array<mixed> Parameter map of key to value.
+	 * @return array Parameter map of key to value.
 	 */
 	public function get_query_params() {
 		return $this->params['GET'];
@@ -615,7 +548,7 @@ class WP_REST_Request implements ArrayAccess {
 	 *
 	 * @since 4.4.0
 	 *
-	 * @param array<mixed> $params Parameter map of key to value.
+	 * @param array $params Parameter map of key to value.
 	 */
 	public function set_query_params( $params ) {
 		$this->params['GET'] = $params;
@@ -628,7 +561,7 @@ class WP_REST_Request implements ArrayAccess {
 	 *
 	 * @since 4.4.0
 	 *
-	 * @return array<mixed> Parameter map of key to value.
+	 * @return array Parameter map of key to value.
 	 */
 	public function get_body_params() {
 		return $this->params['POST'];
@@ -641,7 +574,7 @@ class WP_REST_Request implements ArrayAccess {
 	 *
 	 * @since 4.4.0
 	 *
-	 * @param array<mixed> $params Parameter map of key to value.
+	 * @param array $params Parameter map of key to value.
 	 */
 	public function set_body_params( $params ) {
 		$this->params['POST'] = $params;
@@ -654,9 +587,7 @@ class WP_REST_Request implements ArrayAccess {
 	 *
 	 * @since 4.4.0
 	 *
-	 * @return array<string, array<string, mixed>> Parameter map of key to value.
-	 *
-	 * @phpstan-return array<string, File_Param>
+	 * @return array Parameter map of key to value.
 	 */
 	public function get_file_params() {
 		return $this->params['FILES'];
@@ -669,9 +600,7 @@ class WP_REST_Request implements ArrayAccess {
 	 *
 	 * @since 4.4.0
 	 *
-	 * @param array<string, array<string, mixed>> $params Parameter map of key to value.
-	 *
-	 * @phpstan-param array<string, File_Param> $params
+	 * @param array $params Parameter map of key to value.
 	 */
 	public function set_file_params( $params ) {
 		$this->params['FILES'] = $params;
@@ -684,7 +613,7 @@ class WP_REST_Request implements ArrayAccess {
 	 *
 	 * @since 4.4.0
 	 *
-	 * @return array<string, mixed> Parameter map of key to value.
+	 * @return array Parameter map of key to value.
 	 */
 	public function get_default_params() {
 		return $this->params['defaults'];
@@ -697,7 +626,7 @@ class WP_REST_Request implements ArrayAccess {
 	 *
 	 * @since 4.4.0
 	 *
-	 * @param array<string, mixed> $params Parameter map of key to value.
+	 * @param array $params Parameter map of key to value.
 	 */
 	public function set_default_params( $params ) {
 		$this->params['defaults'] = $params;
@@ -708,7 +637,7 @@ class WP_REST_Request implements ArrayAccess {
 	 *
 	 * @since 4.4.0
 	 *
-	 * @return string|null Binary data from the request body, or null if no body has been set.
+	 * @return string Binary data from the request body.
 	 */
 	public function get_body() {
 		return $this->body;
@@ -735,9 +664,7 @@ class WP_REST_Request implements ArrayAccess {
 	 *
 	 * @since 4.4.0
 	 *
-	 * @return array<mixed>|string|int|float|bool|null Parameter map of key to value, or null if the request
-	 *                                                 has no valid JSON body. A JSON body that is not an
-	 *                                                 object or array decodes to the scalar it contains.
+	 * @return array Parameter map of key to value.
 	 */
 	public function get_json_params() {
 		// Ensure the parameters have been parsed out.
@@ -858,9 +785,7 @@ class WP_REST_Request implements ArrayAccess {
 	 *
 	 * @since 4.4.0
 	 *
-	 * @return array<string, mixed> Attributes for the request.
-	 *
-	 * @phpstan-return Attributes
+	 * @return array Attributes for the request.
 	 */
 	public function get_attributes() {
 		return $this->attributes;
@@ -871,9 +796,7 @@ class WP_REST_Request implements ArrayAccess {
 	 *
 	 * @since 4.4.0
 	 *
-	 * @param array<string, mixed> $attributes Attributes for the request.
-	 *
-	 * @phpstan-param Attributes $attributes
+	 * @param array $attributes Attributes for the request.
 	 */
 	public function set_attributes( $attributes ) {
 		$this->attributes = $attributes;

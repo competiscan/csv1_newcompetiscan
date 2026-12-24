@@ -165,30 +165,21 @@ class WP_REST_Users_Controller extends WP_REST_Controller {
 	/**
 	 * Checks for a valid value for the reassign parameter when deleting users.
 	 *
-	 * The value is expected to be an integer, a numeric string, 'false', false, or ''.
+	 * The value can be an integer, 'false', false, or ''.
 	 *
 	 * @since 4.7.0
 	 *
-	 * @param mixed           $value   The value passed to the reassign parameter.
+	 * @param int|bool        $value   The value passed to the reassign parameter.
 	 * @param WP_REST_Request $request Full details about the request.
 	 * @param string          $param   The parameter that is being sanitized.
-	 * @return int|float|string|false|WP_Error The value unchanged if it is numeric, false if posts should not
-	 *                                         be reassigned, or a WP_Error if the value is invalid.
-	 *
-	 * @phpstan-template T
-	 * @phpstan-param T $value
-	 * @phpstan-return (
-	 *     T is numeric
-	 *         ? T
-	 *         : ( T is empty|'false' ? false : WP_Error )
-	 * )
+	 * @return int|bool|WP_Error
 	 */
 	public function check_reassign( $value, $request, $param ) {
 		if ( is_numeric( $value ) ) {
 			return $value;
 		}
 
-		if ( empty( $value ) || 'false' === $value ) {
+		if ( empty( $value ) || false === $value || 'false' === $value ) {
 			return false;
 		}
 

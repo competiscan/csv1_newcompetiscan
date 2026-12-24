@@ -36,9 +36,7 @@ class First_Time_Configuration_Notice_Integration implements Integration_Interfa
 	private $first_time_configuration_notice_helper;
 
 	/**
-	 * Returns the conditionals based in which this loadable should be active.
-	 *
-	 * @return array<string>
+	 * {@inheritDoc}
 	 */
 	public static function get_conditionals() {
 		return [ Admin_Conditional::class ];
@@ -62,11 +60,7 @@ class First_Time_Configuration_Notice_Integration implements Integration_Interfa
 	}
 
 	/**
-	 * Initializes the integration.
-	 *
-	 * This is the place to register hooks and filters.
-	 *
-	 * @return void
+	 * {@inheritDoc}
 	 */
 	public function register_hooks() {
 		\add_action( 'wp_ajax_dismiss_first_time_configuration_notice', [ $this, 'dismiss_first_time_configuration_notice' ] );
@@ -83,10 +77,6 @@ class First_Time_Configuration_Notice_Integration implements Integration_Interfa
 		if ( ! \check_ajax_referer( 'wpseo-dismiss-first-time-configuration-notice', 'nonce', false ) ) {
 			return false;
 		}
-		if ( ! \current_user_can( 'wpseo_manage_options' ) ) {
-			return false;
-		}
-
 		return $this->options_helper->set( 'dismiss_configuration_workout_notice', true );
 	}
 

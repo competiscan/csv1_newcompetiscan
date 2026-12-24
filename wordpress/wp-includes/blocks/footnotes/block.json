@@ -10,15 +10,6 @@
 	"usesContext": [ "postId", "postType" ],
 	"supports": {
 		"anchor": true,
-		"background": {
-			"backgroundImage": true,
-			"backgroundSize": true,
-			"gradient": true,
-			"__experimentalDefaultControls": {
-				"backgroundImage": true,
-				"gradient": true
-			}
-		},
 		"__experimentalBorder": {
 			"radius": true,
 			"color": true,
@@ -44,7 +35,6 @@
 		"multiple": false,
 		"reusable": false,
 		"inserter": false,
-		"shadow": true,
 		"spacing": {
 			"margin": true,
 			"padding": true,
@@ -52,10 +42,6 @@
 				"margin": false,
 				"padding": false
 			}
-		},
-		"dimensions": {
-			"minHeight": true,
-			"minWidth": true
 		},
 		"typography": {
 			"fontSize": true,

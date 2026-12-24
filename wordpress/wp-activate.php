@@ -64,11 +64,6 @@ if ( null === $result || ( is_wp_error( $result ) && 'invalid_key' === $result->
 
 nocache_headers();
 
-/**
- * @global WP_Query $wp_query WordPress Query object.
- */
-global $wp_query;
-
 // Fix for page title.
 $wp_query->is_404 = false;
 
@@ -122,7 +117,6 @@ add_filter( 'wp_robots', 'wp_robots_sensitive_page' );
 
 get_header( 'wp-activate' );
 
-/** @var WP_Site $blog_details */
 $blog_details = get_site();
 ?>
 
@@ -144,7 +138,6 @@ $blog_details = get_site();
 		<?php
 	} else {
 		if ( is_wp_error( $result ) && in_array( $result->get_error_code(), $valid_error_codes, true ) ) {
-			/** @var object{ signup_id: string, domain: string, path: string, title: string, user_login: string, user_email: string, registered: string, activated: string, active: string, activation_key: string, meta: string|null } $signup */
 			$signup = $result->get_error_data();
 			?>
 			<h2><?php _e( 'Your account is now active!' ); ?></h2>
@@ -160,12 +153,10 @@ $blog_details = get_site();
 					esc_url( wp_lostpassword_url() )
 				);
 			} else {
-				$url = ( is_ssl() ? 'https://' : 'http://' ) . $signup->domain . $blog_details->path;
-
 				printf(
 					/* translators: 1: Site URL, 2: Username, 3: User email address, 4: Lost password URL. */
 					__( 'Your site at %1$s is active. You may now log in to your site using your chosen username of &#8220;%2$s&#8221;. Please check your email inbox at %3$s for your password and login instructions. If you do not receive an email, please check your junk or spam folder. If you still do not receive an email within an hour, you can <a href="%4$s">reset your password</a>.' ),
-					sprintf( '<a href="%1$s">%1$s</a>', esc_url( $url ) ),
+					sprintf( '<a href="http://%1$s">%1$s</a>', esc_url( $signup->domain . $blog_details->path ) ),
 					esc_html( $signup->user_login ),
 					esc_html( $signup->user_email ),
 					esc_url( wp_lostpassword_url() )
@@ -180,8 +171,7 @@ $blog_details = get_site();
 			<?php endif; ?>
 			<?php
 		} else {
-			$url = isset( $result['blog_id'] ) ? esc_url( get_home_url( (int) $result['blog_id'] ) ) : '';
-			/** @var WP_User $user */
+			$url  = isset( $result['blog_id'] ) ? esc_url( get_home_url( (int) $result['blog_id'] ) ) : '';
 			$user = get_userdata( (int) $result['user_id'] );
 			?>
 			<h2><?php _e( 'Your account is now active!' ); ?></h2>

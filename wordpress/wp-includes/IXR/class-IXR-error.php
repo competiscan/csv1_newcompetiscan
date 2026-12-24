@@ -8,22 +8,12 @@
  */
 class IXR_Error
 {
-    /**
-     * @var int
-     */
     var $code;
-
-    /**
-     * @var string
-     */
     var $message;
 
-    /**
-     * PHP5 constructor.
-     *
-     * @param int    $code    Fault code.
-     * @param string $message Fault string.
-     */
+	/**
+	 * PHP5 constructor.
+	 */
     function __construct( $code, $message )
     {
         $this->code = $code;
@@ -32,9 +22,6 @@ class IXR_Error
 
 	/**
 	 * PHP4 constructor.
-	 *
-	 * @param int    $code    Fault code.
-	 * @param string $message Fault string.
 	 */
 	public function IXR_Error( $code, $message ) {
 		self::__construct( $code, $message );

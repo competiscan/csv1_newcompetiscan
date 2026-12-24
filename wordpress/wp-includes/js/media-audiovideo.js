@@ -88,7 +88,7 @@ module.exports = VideoDetails;
  * wp.media.model.PostMedia
  *
  * Shared model class for audio and video. Updates the model after
- * "Add Audio|Video Source" and "Replace Audio|Video" states return
+ *   "Add Audio|Video Source" and "Replace Audio|Video" states return
  *
  * @memberOf wp.media.model
  *
@@ -559,9 +559,6 @@ var AttachmentDisplay = wp.media.view.Settings.AttachmentDisplay,
  * @augments Backbone.View
  */
 MediaDetails = AttachmentDisplay.extend(/** @lends wp.media.view.MediaDetails.prototype */{
-	/**
-	 * Initializes the media details view.
-	 */
 	initialize: function() {
 		_.bindAll(this, 'success');
 		this.players = [];
@@ -574,11 +571,6 @@ MediaDetails = AttachmentDisplay.extend(/** @lends wp.media.view.MediaDetails.pr
 		AttachmentDisplay.prototype.initialize.apply( this, arguments );
 	},
 
-	/**
-	 * Handles events for the media details view.
-	 *
-	 * @return {Object} The events object.
-	 */
 	events: function(){
 		return _.extend( {
 			'click .remove-setting' : 'removeSetting',
@@ -588,11 +580,6 @@ MediaDetails = AttachmentDisplay.extend(/** @lends wp.media.view.MediaDetails.pr
 		}, AttachmentDisplay.prototype.events );
 	},
 
-	/**
-	 * Prepares the data for the media details view.
-	 *
-	 * @return {Object} The prepared data.
-	 */
 	prepare: function() {
 		return _.defaults({
 			model: this.model.toJSON()
@@ -600,11 +587,11 @@ MediaDetails = AttachmentDisplay.extend(/** @lends wp.media.view.MediaDetails.pr
 	},
 
 	/**
-	 * Removes a setting's UI when the model unsets it
+	 * Remove a setting's UI when the model unsets it
 	 *
-	 * Fires `wp.media.view.MediaDetails#media:setting:remove` when a setting is removed.
+	 * @fires wp.media.view.MediaDetails#media:setting:remove
 	 *
-	 * @param {JQuery.Event} e The jQuery event object.
+	 * @param {Event} e
 	 */
 	removeSetting : function(e) {
 		var wrap = $( e.currentTarget ).parent(), setting;
@@ -619,9 +606,8 @@ MediaDetails = AttachmentDisplay.extend(/** @lends wp.media.view.MediaDetails.pr
 	},
 
 	/**
-	 * Sets the tracks for the media details view.
 	 *
-	 * Fires `wp.media.view.MediaDetails#media:setting:remove` when the tracks are updated.
+	 * @fires wp.media.view.MediaDetails#media:setting:remove
 	 */
 	setTracks : function() {
 		var tracks = '';
@@ -634,27 +620,16 @@ MediaDetails = AttachmentDisplay.extend(/** @lends wp.media.view.MediaDetails.pr
 		this.trigger( 'media:setting:remove', this );
 	},
 
-	/**
-	 * Adds a source to the media details view.
-	 *
-	 * @param {JQuery.Event} e The jQuery event object.
-	 */
 	addSource : function( e ) {
 		this.controller.lastMime = $( e.currentTarget ).data( 'mime' );
 		this.controller.setState( 'add-' + this.controller.defaults.id + '-source' );
 	},
 
-	/**
-	 * Loads the media player for the media details view.
-	 */
 	loadPlayer: function () {
 		this.players.push( new MediaElementPlayer( this.media, this.settings ) );
 		this.scriptXhr = false;
 	},
 
-	/**
-	 * Sets the media player for the media details view.
-	 */
 	setPlayer : function() {
 		var src;
 
@@ -672,19 +647,12 @@ MediaDetails = AttachmentDisplay.extend(/** @lends wp.media.view.MediaDetails.pr
 	},
 
 	/**
-	 * Sets the media for the media details view.
-	 *
 	 * @abstract
 	 */
 	setMedia : function() {
 		return this;
 	},
 
-	/**
-	 * Handles the success event for the media details view.
-	 *
-	 * @param {MediaElementPlayer} mejs The media element player instance.
-	 */
 	success : function(mejs) {
 		var autoplay = mejs.attributes.autoplay && 'false' !== mejs.attributes.autoplay;
 
@@ -698,9 +666,7 @@ MediaDetails = AttachmentDisplay.extend(/** @lends wp.media.view.MediaDetails.pr
 	},
 
 	/**
-	 * Renders the media details view.
-	 *
-	 * @return {wp.media.view.MediaDetails} Returns itself to allow chaining.
+	 * @return {media.view.MediaDetails} Returns itself to allow chaining.
 	 */
 	render: function() {
 		AttachmentDisplay.prototype.render.apply( this, arguments );
@@ -716,9 +682,6 @@ MediaDetails = AttachmentDisplay.extend(/** @lends wp.media.view.MediaDetails.pr
 		return this.setMedia();
 	},
 
-	/**
-	 * Scrolls the media details view to the top.
-	 */
 	scrollToTop: function() {
 		this.$( '.embed-media-settings' ).scrollTop( 0 );
 	}
@@ -727,8 +690,8 @@ MediaDetails = AttachmentDisplay.extend(/** @lends wp.media.view.MediaDetails.pr
 	/**
 	 * When multiple players in the DOM contain the same src, things get weird.
 	 *
-	 * @param {HTMLElement} elem The HTML element containing the media sources to be prepared.
-	 * @return {HTMLElement} The prepared element.
+	 * @param {HTMLElement} elem
+	 * @return {HTMLElement}
 	 */
 	prepareSrc : function( elem ) {
 		var i = MediaDetails.instances++;
@@ -803,17 +766,17 @@ module.exports = VideoDetails;
 /******/ 	});
 /************************************************************************/
 /******/ 	// The module cache
-/******/ 	const __webpack_module_cache__ = {};
+/******/ 	var __webpack_module_cache__ = {};
 /******/ 	
 /******/ 	// The require function
 /******/ 	function __webpack_require__(moduleId) {
 /******/ 		// Check if module is in cache
-/******/ 		const cachedModule = __webpack_module_cache__[moduleId];
+/******/ 		var cachedModule = __webpack_module_cache__[moduleId];
 /******/ 		if (cachedModule !== undefined) {
 /******/ 			return cachedModule.exports;
 /******/ 		}
 /******/ 		// Create a new module (and put it into the cache)
-/******/ 		const module = __webpack_module_cache__[moduleId] = {
+/******/ 		var module = __webpack_module_cache__[moduleId] = {
 /******/ 			// no module.id needed
 /******/ 			// no module.loaded needed
 /******/ 			exports: {}
@@ -836,6 +799,7 @@ var media = wp.media,
 	l10n = window._wpMediaViewsL10n || {};
 
 /**
+ *
  * Defines the wp.media.mixin object.
  *
  * @mixin
@@ -872,7 +836,6 @@ wp.media.mixin = {
 	 *
 	 * @since 4.2.0
 	 *
-	 * @param {Object} t The MediaElement player object.
 	 * @return {void}
 	 */
 	removePlayer: function(t) {
@@ -910,6 +873,7 @@ wp.media.mixin = {
 	},
 
 	/**
+	 *
 	 * Removes and resets all players.
 	 *
 	 * Allows any class that has set 'player' to a MediaElementPlayer
@@ -1024,8 +988,8 @@ wp.media.audio = {
 /**
  * Shortcode modeling for video.
  *
- * `edit()` prepares the shortcode for the media modal.
- * `shortcode()` builds the new shortcode after update.
+ *  `edit()` prepares the shortcode for the media modal.
+ *  `shortcode()` builds the new shortcode after update.
  *
  * @since 4.2.0
  *

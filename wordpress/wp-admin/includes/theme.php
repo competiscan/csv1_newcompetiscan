@@ -157,7 +157,7 @@ function get_page_templates( $post = null, $post_type = 'page' ) {
  * @since 2.9.0
  * @access private
  *
- * @param string $fullpath         Full path to the theme file
+ * @param string $fullpath Full path to the theme file
  * @param string $containingfolder Path of the theme parent folder
  * @return string
  */
@@ -494,11 +494,18 @@ function themes_api( $action, $args = array() ) {
 	}
 
 	if ( 'query_themes' === $action ) {
-		$args->per_page ??= 24;
+		if ( ! isset( $args->per_page ) ) {
+			$args->per_page = 24;
+		}
 	}
 
-	$args->locale     ??= get_user_locale();
-	$args->wp_version ??= substr( wp_get_wp_version(), 0, 3 ); // x.y
+	if ( ! isset( $args->locale ) ) {
+		$args->locale = get_user_locale();
+	}
+
+	if ( ! isset( $args->wp_version ) ) {
+		$args->wp_version = substr( wp_get_wp_version(), 0, 3 ); // x.y
+	}
 
 	/**
 	 * Filters arguments used to query for installer pages from the WordPress.org Themes API.
@@ -821,13 +828,13 @@ function customize_themes_print_templates() {
 				<button type="button" class="left dashicons dashicons-no"><span class="screen-reader-text">
 					<?php
 					/* translators: Hidden accessibility text. */
-					_ex( 'Previous', 'theme' );
+					_e( 'Show previous theme' );
 					?>
 				</span></button>
 				<button type="button" class="right dashicons dashicons-no"><span class="screen-reader-text">
 					<?php
 					/* translators: Hidden accessibility text. */
-					_ex( 'Next', 'theme' );
+					_e( 'Show next theme' );
 					?>
 				</span></button>
 				<button type="button" class="close dashicons dashicons-no"><span class="screen-reader-text">

@@ -24,8 +24,7 @@ class Plugin_Upgrader extends WP_Upgrader {
 	 * Plugin upgrade result.
 	 *
 	 * @since 2.8.0
-	 * @var array|WP_Error|null $result
-	 * @phpstan-var non-empty-array<string, mixed>|WP_Error|null
+	 * @var array|WP_Error $result
 	 *
 	 * @see WP_Upgrader::$result
 	 */
@@ -114,9 +113,7 @@ class Plugin_Upgrader extends WP_Upgrader {
 	 *     @type bool $clear_update_cache Whether to clear the plugin updates cache if successful.
 	 *                                    Default true.
 	 * }
-	 * @return bool|WP_Error|null True if the installation was successful, false or a WP_Error otherwise.
-	 *                            Null if the installation failed before the package was installed, for
-	 *                            example when the package could not be downloaded.
+	 * @return bool|WP_Error True if the installation was successful, false or a WP_Error otherwise.
 	 */
 	public function install( $package, $args = array() ) {
 		$defaults    = array(
@@ -188,9 +185,7 @@ class Plugin_Upgrader extends WP_Upgrader {
 	 *     @type bool $clear_update_cache Whether to clear the plugin updates cache if successful.
 	 *                                    Default true.
 	 * }
-	 * @return bool|WP_Error|null True if the upgrade was successful, false or a WP_Error object otherwise.
-	 *                            Null if the upgrade failed before the package was installed, for example
-	 *                            when the package could not be downloaded.
+	 * @return bool|WP_Error True if the upgrade was successful, false or a WP_Error object otherwise.
 	 */
 	public function upgrade( $plugin, $args = array() ) {
 		$defaults    = array(
@@ -361,7 +356,7 @@ class Plugin_Upgrader extends WP_Upgrader {
 					)
 				);
 
-				$this->skin->before();
+				$this->skin->before( $result );
 				$this->skin->error( $result );
 				$this->skin->after();
 			} elseif ( isset( $upgrade_data->requires_php ) && ! is_php_version_compatible( $upgrade_data->requires_php ) ) {
@@ -375,7 +370,7 @@ class Plugin_Upgrader extends WP_Upgrader {
 					)
 				);
 
-				$this->skin->before();
+				$this->skin->before( $result );
 				$this->skin->error( $result );
 				$this->skin->after();
 			} else {
@@ -547,7 +542,9 @@ class Plugin_Upgrader extends WP_Upgrader {
 		}
 
 		// Assume the requested plugin is the first in the list.
-		return $this->result['destination_name'] . '/' . array_key_first( $plugin );
+		$plugin_files = array_keys( $plugin );
+
+		return $this->result['destination_name'] . '/' . $plugin_files[0];
 	}
 
 	/**

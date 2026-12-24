@@ -227,9 +227,10 @@ final class WP_Block_Patterns_Registry {
 	 *                 and per style.
 	 */
 	public function get_all_registered( $outside_init_only = false ) {
-		$patterns = $outside_init_only
-			? $this->registered_patterns_outside_init
-			: $this->registered_patterns;
+		$patterns      = $outside_init_only
+				? $this->registered_patterns_outside_init
+				: $this->registered_patterns;
+		$hooked_blocks = get_hooked_blocks();
 
 		foreach ( $patterns as $index => $pattern ) {
 			$content                       = $this->get_content( $pattern['name'], $outside_init_only );
@@ -280,7 +281,9 @@ final class WP_Block_Patterns_Registry {
 	 * @return WP_Block_Patterns_Registry The main instance.
 	 */
 	public static function get_instance() {
-		self::$instance ??= new self();
+		if ( null === self::$instance ) {
+			self::$instance = new self();
+		}
 
 		return self::$instance;
 	}

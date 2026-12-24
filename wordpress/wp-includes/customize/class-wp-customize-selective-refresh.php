@@ -120,7 +120,11 @@ final class WP_Customize_Selective_Refresh {
 	 * @return WP_Customize_Partial|null The partial, if set. Otherwise null.
 	 */
 	public function get_partial( $id ) {
-		return $this->partials[ $id ] ?? null;
+		if ( isset( $this->partials[ $id ] ) ) {
+			return $this->partials[ $id ];
+		} else {
+			return null;
+		}
 	}
 
 	/**
@@ -417,7 +421,7 @@ final class WP_Customize_Selective_Refresh {
 		 *
 		 * @since 4.5.0
 		 *
-		 * @param array                          $response {
+		 * @param array $response {
 		 *     Response.
 		 *
 		 *     @type array $contents Associative array mapping a partial ID its corresponding array of contents

@@ -42,20 +42,15 @@ class Main {
 		// Load functions.
 		require_once plugin_dir_path( __FILE__ ) . 'functions.php';
 
-		Queries::init();
-
 		// Register post types.
 		add_action( 'init', array( __CLASS__, 'register_post_types' ) );
 		add_action( 'rest_api_init', array( __CLASS__, 'register_rest_fields' ) );
 		add_action( 'after_setup_theme', array( __CLASS__, 'register_email_types' ), 0 );
 
 		// Fire hooks.
-		add_filter( 'noptin_get_settings', array( Admin\Main::class, 'email_settings' ), 10 );
 		add_action( 'noptin_before_send_email', array( __CLASS__, 'set_current_email' ), -10 );
-		add_filter( 'noptin_email_sending_function', array( __CLASS__, 'maybe_disable_staging_email' ), PHP_INT_MAX );
 		add_filter( 'noptin_get_last_send_date', array( __CLASS__, 'filter_last_send_date' ) );
 		add_action( 'wp_after_insert_post', array( __CLASS__, 'on_save_campaign' ), 100, 4 );
-		add_filter( 'map_meta_cap', array( __CLASS__, 'map_campaign_capabilities' ), 20, 4 );
 		add_action( 'before_delete_post', array( __CLASS__, 'on_delete_campaign' ) );
 		add_filter( 'rest_pre_insert_noptin-campaign', array( __CLASS__, 'filter_campaign_rest_request' ), 10, 2 );
 		add_action( 'noptin_pre_load_actions_page', __NAMESPACE__ . '\Actions::init', 0 );
@@ -79,43 +74,6 @@ class Main {
 		if ( is_admin() ) {
 			Admin\Main::init();
 		}
-	}
-
-	/**
-	 * Replaces Noptin's email transport with a successful no-op on staging sites.
-	 *
-	 * Treating the email as sent lets staging sites exercise normal campaign and
-	 * automation flows without retrying or delivering the message externally.
-	 *
-	 * @param callable|string $sending_function Current sending function.
-	 * @return callable|string
-	 */
-	public static function maybe_disable_staging_email( $sending_function ) {
-		if ( self::is_staging_email_disabled() ) {
-			return array( __CLASS__, 'skip_staging_email' );
-		}
-
-		return $sending_function;
-	}
-
-	/**
-	 * Checks whether Noptin email delivery is disabled for this staging site.
-	 *
-	 * @return bool
-	 */
-	public static function is_staging_email_disabled() {
-		$environment_type = apply_filters( 'noptin_email_environment_type', wp_get_environment_type() );
-
-		return get_noptin_option( 'disable_staging_emails', true ) && 'staging' === $environment_type;
-	}
-
-	/**
-	 * Simulates a successful email submission without contacting a mail service.
-	 *
-	 * @return true
-	 */
-	public static function skip_staging_email() {
-		return true;
 	}
 
 	/**
@@ -344,9 +302,8 @@ class Main {
 					'rest_controller_class' => __NAMESPACE__ . '\REST',
 					'map_meta_cap'          => true,
 					'capabilities'          => array(
-						'read'         => 'edit_posts',
-						'read_post'    => 'edit_post',
-						'create_posts' => 'create_noptin_campaigns',
+						'read'      => 'edit_posts',
+						'read_post' => 'edit_post',
 					),
 					'exclude_from_search'   => true,
 					'publicly_queryable'    => true,
@@ -594,42 +551,14 @@ class Main {
 	 *
 	 * @return bool
 	 */
-	public static function current_user_can_create_new_campaign( $type = '' ) {
-		if ( ! empty( $type ) ) {
-			return current_user_can_manage_noptin_campaign_type( $type );
-		}
-
+	public static function current_user_can_create_new_campaign() {
 		$post_type = get_post_type_object( 'noptin-campaign' );
 
 		if ( empty( $post_type ) ) {
 			return false;
 		}
 
-		return current_user_can( $post_type->cap->create_posts );
-	}
-
-	/**
-	 * Adds Noptin authorization to standard WordPress campaign capabilities.
-	 *
-	 * @param string[] $caps    Required primitive capabilities.
-	 * @param string   $cap     Requested capability.
-	 * @param int      $user_id User being checked.
-	 * @param mixed[]  $args    Capability arguments.
-	 * @return string[]
-	 */
-	public static function map_campaign_capabilities( $caps, $cap, $user_id, $args ) {
-		if ( 'create_noptin_campaigns' === $cap ) {
-			$access = get_noptin_accessible_campaign_type_capability( $user_id );
-			return array_merge( array( 'edit_posts' ), $access ? map_meta_cap( $access, $user_id ) : array( 'do_not_allow' ) );
-		}
-
-		if ( in_array( $cap, array( 'edit_post', 'delete_post', 'read_post' ), true ) && ! empty( $args[0] ) && 'noptin-campaign' === get_post_type( $args[0] ) ) {
-			$type = get_post_meta( $args[0], 'campaign_type', true ) ?: 'newsletter';
-			// WordPress does not recursively resolve the Noptin management capability.
-			$caps = array_merge( $caps, map_meta_cap( get_noptin_campaign_type_capability( $type ), $user_id ) );
-		}
-
-		return $caps;
+		return current_user_can( $post_type->cap->edit_posts );
 	}
 
 	/**
@@ -642,12 +571,7 @@ class Main {
 	 *                                  to the update for updated posts.
 	 */
 	public static function on_save_campaign( $post_id, $post, $update, $post_before ) {
-		if ( 'noptin-campaign' !== $post->post_type || 'auto-draft' === $post->post_status ) {
-			return;
-		}
 
-		// Authorize user-facing writes at their entry points. Cron and integrations
-		// also save campaigns here, and own authorization for their PHP calls.
 		$email = new Email( $post_id );
 
 		// Abort if it does not exist.
@@ -696,11 +620,6 @@ class Main {
 	 * @param int $post_id The post id.
 	 */
 	public static function on_delete_campaign( $post_id ) {
-		// This global hook also runs for ordinary posts, which are not email loads.
-		if ( 'noptin-campaign' !== get_post_type( $post_id ) ) {
-			return;
-		}
-
 		$email = new Email( $post_id );
 
 		// Ensure email exists.
@@ -748,11 +667,10 @@ class Main {
 	/**
 	 * Retrieves the current unsubscribe url.
 	 *
-	 * @param array $attributes Merge-tag attributes, including an optional custom link type.
 	 * @return string
 	 */
-	public static function get_current_unsubscribe_url( $attributes = array() ) {
-		return \Hizzle\Noptin\Subscribers\Unsubscribe_Links::url( self::$current_email_recipient, $attributes );
+	public static function get_current_unsubscribe_url() {
+		return get_noptin_action_url( 'unsubscribe', noptin_encrypt( wp_json_encode( self::$current_email_recipient ) ) );
 	}
 
 	/**

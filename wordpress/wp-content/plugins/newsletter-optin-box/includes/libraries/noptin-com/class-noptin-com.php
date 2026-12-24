@@ -78,20 +78,6 @@ class Noptin_COM {
 	*/
 
 	/**
-	 * Whether this site has a verified active, unexpired license.
-	 *
-	 * Checks cached license-service details, fetching them when the cache is empty.
-	 * A saved key alone does not establish entitlement; verification errors return false.
-	 *
-	 * @return bool
-	 */
-	public static function has_active_license_key() {
-		$license = self::get_active_license_key( true );
-		return ! is_wp_error( $license ) && ! empty( $license->is_active )
-			&& ! empty( $license->is_active_on_site ) && empty( $license->has_expired );
-	}
-
-	/**
 	 * Returns the active license key.
 	 *
 	 * @param bool $include_details
@@ -125,7 +111,6 @@ class Noptin_COM {
 		if ( is_wp_error( $details ) ) {
 			if ( in_array( 'hizzle_licenses_not_found', $details->get_error_codes(), true ) ) {
 				self::update( 'license_key', '' );
-				self::update( 'active_license_keys', array() );
 			}
 
 			return $details;
@@ -136,10 +121,8 @@ class Noptin_COM {
 		}
 
 		// Check if it was deactivated remotely.
-		// A partial service response must not be mistaken for explicit deactivation.
-		if ( isset( $details->is_active_on_site ) && ! $details->is_active_on_site ) {
+		if ( empty( $details->is_active_on_site ) ) {
 			self::update( 'license_key', '' );
-			self::update( 'active_license_keys', array() );
 			return false;
 		}
 
@@ -182,7 +165,7 @@ class Noptin_COM {
 		}
 
 		if ( empty( $license ) || empty( $license->license ) ) {
-			return new WP_Error( 'invalid_license', 'Error fetching your license key.' );
+			return new WP_Error( 'invalid_license', __( 'Error fetching your license key.', 'newsletter-optin-box' ) );
 		}
 
 		$license = $license->license;

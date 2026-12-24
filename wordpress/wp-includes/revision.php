@@ -18,8 +18,6 @@
  *                                  for insertion as a post revision. Default empty array.
  * @param bool          $deprecated Not used.
  * @return string[] Array of fields that can be versioned.
- *
- * @phpstan-param false $deprecated
  */
 function _wp_post_revision_fields( $post = array(), $deprecated = false ) {
 	static $fields = null;
@@ -127,34 +125,34 @@ function wp_save_post_revision_on_insert( $post_id, $post, $update ) {
  * @since 2.6.0
  *
  * @param int $post_id The ID of the post to save as a revision.
- * @return int|WP_Error|null Null or 0 if error, new revision ID, if success.
+ * @return int|WP_Error|void Void or 0 if error, new revision ID, if success.
  */
 function wp_save_post_revision( $post_id ) {
 	if ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) {
-		return null;
+		return;
 	}
 
 	// Prevent saving post revisions if revisions should be saved on wp_after_insert_post.
 	if ( doing_action( 'post_updated' ) && has_action( 'wp_after_insert_post', 'wp_save_post_revision_on_insert' ) ) {
-		return null;
+		return;
 	}
 
 	$post = get_post( $post_id );
 
 	if ( ! $post ) {
-		return null;
+		return;
 	}
 
 	if ( ! post_type_supports( $post->post_type, 'revisions' ) ) {
-		return null;
+		return;
 	}
 
 	if ( 'auto-draft' === $post->post_status ) {
-		return null;
+		return;
 	}
 
 	if ( ! wp_revisions_enabled( $post ) ) {
-		return null;
+		return;
 	}
 
 	/*
@@ -211,7 +209,7 @@ function wp_save_post_revision( $post_id ) {
 
 			// Don't save revision if post unchanged.
 			if ( ! $post_has_changed ) {
-				return null;
+				return;
 			}
 		}
 	}
@@ -309,8 +307,6 @@ function wp_get_post_autosave( $post_id, $user_id = 0 ) {
  *
  * @param int|WP_Post $post Post ID or post object.
  * @return int|false ID of revision's parent on success, false if not a revision.
- *
- * @phpstan-return ( $post is int<min, -1> ? false : false|int<0, max> )
  */
 function wp_is_post_revision( $post ) {
 	$post = wp_get_post_revision( $post );
@@ -427,17 +423,6 @@ function wp_save_revisioned_meta_fields( $revision_id, $post_id ) {
  *                            respectively. Default OBJECT.
  * @param string      $filter Optional sanitization filter. See sanitize_post(). Default 'raw'.
  * @return WP_Post|array|null WP_Post (or array) on success, or null on failure.
- *
- * @phpstan-param int|WP_Post $post
- * @phpstan-param 'OBJECT'|'ARRAY_A'|'ARRAY_N' $output
- * @phpstan-param 'raw'|'edit'|'db'|'display' $filter
- * @phpstan-return (
- *     $output is 'ARRAY_A' ? non-empty-array<string, mixed>|null : (
- *         $output is 'ARRAY_N' ? non-empty-array<int, mixed>|null : (
- *             WP_Post|null
- *         )
- *     )
- * )
  */
 function wp_get_post_revision( &$post, $output = OBJECT, $filter = 'raw' ) {
 	$revision = get_post( $post, OBJECT, $filter );
@@ -453,13 +438,10 @@ function wp_get_post_revision( &$post, $output = OBJECT, $filter = 'raw' ) {
 	if ( OBJECT === $output ) {
 		return $revision;
 	} elseif ( ARRAY_A === $output ) {
-		/** @var non-empty-array<string, mixed> $_revision */
 		$_revision = get_object_vars( $revision );
 		return $_revision;
 	} elseif ( ARRAY_N === $output ) {
-		/** @var non-empty-array<string, mixed> $vars */
-		$vars      = get_object_vars( $revision );
-		$_revision = array_values( $vars );
+		$_revision = array_values( get_object_vars( $revision ) );
 		return $_revision;
 	}
 
@@ -716,8 +698,6 @@ function wp_get_post_revisions( $post = 0, $args = null ) {
  *     @type int $latest_id The latest revision post ID or 0 if no revisions exist.
  *     @type int $count     The total count of revisions for the given post.
  * }
- *
- * @phpstan-return array{ latest_id: int, count: int<0, max> }|WP_Error
  */
 function wp_get_latest_revision_id_and_total_count( $post = 0 ) {
 	$post = get_post( $post );
@@ -870,9 +850,13 @@ function wp_revisions_to_keep( $post ) {
  * @access private
  *
  * @param WP_Post $post
- * @return WP_Post
+ * @return WP_Post|false
  */
 function _set_preview( $post ) {
+	if ( ! is_object( $post ) ) {
+		return $post;
+	}
+
 	$preview = wp_get_post_autosave( $post->ID );
 
 	if ( is_object( $preview ) ) {

@@ -8,7 +8,7 @@
 
 // Don't load directly.
 if ( ! defined( 'ABSPATH' ) ) {
-	exit;
+	die( '-1' );
 }
 
 /**
@@ -104,17 +104,16 @@ do_action( 'admin_print_footer_scripts' );
  */
 do_action( "admin_footer-{$hook_suffix}" ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 
+// get_site_option() won't exist when auto upgrading from <= 2.7.
+if ( function_exists( 'get_site_option' )
+	&& false === get_site_option( 'can_compress_scripts' )
+) {
+	compression_test();
+}
+
 ?>
 
 <div class="clear"></div></div><!-- wpwrap -->
-<?php
-wp_print_inline_script_tag(
-	<<<'JS'
-	if ( typeof wpOnload === 'function' ) {
-		wpOnload();
-	}
-	JS
-);
-?>
+<script>if(typeof wpOnload==='function')wpOnload();</script>
 </body>
 </html>

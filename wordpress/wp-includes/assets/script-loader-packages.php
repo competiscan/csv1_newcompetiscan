@@ -4,7 +4,7 @@
 			'wp-dom-ready',
 			'wp-i18n'
 		),
-		'version' => '31c6cec5a4ff7aff483d'
+		'version' => 'af934e5259bc51b8718e'
 	),
 	'annotations.js' => array(
 		'dependencies' => array(
@@ -13,38 +13,35 @@
 			'wp-i18n',
 			'wp-rich-text'
 		),
-		'version' => '348a030f1b5717cfaba4'
+		'version' => '4b07d06c67c3b5ea590c'
 	),
 	'api-fetch.js' => array(
 		'dependencies' => array(
 			'wp-i18n',
-			'wp-private-apis',
 			'wp-url'
 		),
-		'version' => '6cf932e67c46d9f2e92d'
+		'version' => 'd7efe4dc1468d36c39b8'
 	),
 	'autop.js' => array(
 		'dependencies' => array(
 			
 		),
-		'version' => '79bd31ed7de4b0a8ebad'
+		'version' => '9d0d0901b46f0a9027c9'
 	),
 	'base-styles.js' => array(
 		'dependencies' => array(
 			
 		),
-		'version' => '67fd7250ac73fa2feba5'
+		'version' => '8ebe97b095beb7e9279b'
 	),
 	'blob.js' => array(
 		'dependencies' => array(
 			
 		),
-		'version' => 'c7582a735ddd2edc9731'
+		'version' => '198af75fe06d924090d8'
 	),
 	'block-directory.js' => array(
 		'dependencies' => array(
-			'react',
-			'react-dom',
 			'react-jsx-runtime',
 			'wp-a11y',
 			'wp-api-fetch',
@@ -62,12 +59,9 @@
 			'wp-notices',
 			'wp-plugins',
 			'wp-primitives',
-			'wp-private-apis',
-			'wp-theme',
-			'wp-url',
-			'wp-warning'
+			'wp-url'
 		),
-		'version' => 'e21e66333153b642b8d0'
+		'version' => '23207f52d0d266f6e1c4'
 	),
 	'block-editor.js' => array(
 		'dependencies' => array(
@@ -75,6 +69,7 @@
 			'react-dom',
 			'react-jsx-runtime',
 			'wp-a11y',
+			'wp-api-fetch',
 			'wp-blob',
 			'wp-block-serialization-default-parser',
 			'wp-blocks',
@@ -105,12 +100,11 @@
 			'wp-url',
 			'wp-warning'
 		),
-		'version' => 'c6b6c0b1f8b4b5c4748c'
+		'version' => 'f3d941bcb2e86c269881'
 	),
 	'block-library.js' => array(
 		'dependencies' => array(
 			'react',
-			'react-dom',
 			'react-jsx-runtime',
 			'wp-a11y',
 			'wp-api-fetch',
@@ -130,6 +124,7 @@
 			'wp-hooks',
 			'wp-html-entities',
 			'wp-i18n',
+			'wp-keyboard-shortcuts',
 			'wp-keycodes',
 			'wp-notices',
 			'wp-patterns',
@@ -137,12 +132,8 @@
 			'wp-private-apis',
 			'wp-rich-text',
 			'wp-server-side-render',
-			'wp-shortcode',
-			'wp-style-engine',
-			'wp-theme',
 			'wp-upload-media',
 			'wp-url',
-			'wp-warning',
 			'wp-wordcount'
 		),
 		'module_dependencies' => array(
@@ -151,19 +142,19 @@
 				'import' => 'dynamic'
 			)
 		),
-		'version' => '21ec80a559ec3c6c5bf3'
+		'version' => '998f328cb929aeb1d5a8'
 	),
 	'block-serialization-default-parser.js' => array(
 		'dependencies' => array(
 			
 		),
-		'version' => 'a0e2ba375c6aaa78a363'
+		'version' => 'bff55bd3f1ce9df0c99c'
 	),
 	'block-serialization-spec-parser.js' => array(
 		'dependencies' => array(
 			
 		),
-		'version' => '345804e2c9fb36e816cd'
+		'version' => '9ebc5e95e1de1cabd1e6'
 	),
 	'blocks.js' => array(
 		'dependencies' => array(
@@ -184,7 +175,7 @@
 			'wp-shortcode',
 			'wp-warning'
 		),
-		'version' => '55dc3c9eb46b7387460a'
+		'version' => 'ef38e42500165bfda301'
 	),
 	'commands.js' => array(
 		'dependencies' => array(
@@ -196,12 +187,10 @@
 			'wp-element',
 			'wp-i18n',
 			'wp-keyboard-shortcuts',
-			'wp-keycodes',
-			'wp-preferences',
 			'wp-primitives',
 			'wp-private-apis'
 		),
-		'version' => 'bfadfc4e96de15d6f689'
+		'version' => 'e3d8bba53f4ffea4fcd2'
 	),
 	'components.js' => array(
 		'dependencies' => array(
@@ -223,13 +212,13 @@
 			'wp-primitives',
 			'wp-private-apis',
 			'wp-rich-text',
-			'wp-theme',
 			'wp-warning'
 		),
-		'version' => 'a7540af5f396aac493e5'
+		'version' => '5dedfe13f08880193a28'
 	),
 	'compose.js' => array(
 		'dependencies' => array(
+			'react',
 			'react-jsx-runtime',
 			'wp-deprecated',
 			'wp-dom',
@@ -237,10 +226,9 @@
 			'wp-is-shallow-equal',
 			'wp-keycodes',
 			'wp-priority-queue',
-			'wp-private-apis',
 			'wp-undo-manager'
 		),
-		'version' => '2c882cef80a075bd7c3d'
+		'version' => 'fbe37f6b46750554f947'
 	),
 	'core-commands.js' => array(
 		'dependencies' => array(
@@ -257,7 +245,7 @@
 			'wp-router',
 			'wp-url'
 		),
-		'version' => '35c126f444691289a155'
+		'version' => 'b209152e7e51279d7c28'
 	),
 	'core-data.js' => array(
 		'dependencies' => array(
@@ -265,7 +253,6 @@
 			'wp-api-fetch',
 			'wp-block-editor',
 			'wp-blocks',
-			'wp-components',
 			'wp-compose',
 			'wp-data',
 			'wp-deprecated',
@@ -273,23 +260,17 @@
 			'wp-hooks',
 			'wp-html-entities',
 			'wp-i18n',
-			'wp-notices',
-			'wp-primitives',
 			'wp-private-apis',
 			'wp-rich-text',
-			'wp-style-engine',
 			'wp-undo-manager',
 			'wp-url',
 			'wp-warning'
 		),
-		'version' => '26d8066a55a711f6eed8'
+		'version' => '89931f90e4df5eb5f8a3'
 	),
 	'customize-widgets.js' => array(
 		'dependencies' => array(
-			'react',
-			'react-dom',
 			'react-jsx-runtime',
-			'wp-a11y',
 			'wp-block-editor',
 			'wp-block-library',
 			'wp-blocks',
@@ -308,17 +289,9 @@
 			'wp-preferences',
 			'wp-primitives',
 			'wp-private-apis',
-			'wp-theme',
-			'wp-warning',
 			'wp-widgets'
 		),
-		'module_dependencies' => array(
-			array(
-				'id' => '@wordpress/route',
-				'import' => 'static'
-			)
-		),
-		'version' => 'd3494925e0851ad5e180'
+		'version' => '524dc7a4326b77064831'
 	),
 	'data.js' => array(
 		'dependencies' => array(
@@ -331,7 +304,7 @@
 			'wp-private-apis',
 			'wp-redux-routine'
 		),
-		'version' => '005f6e82abe15d14167c'
+		'version' => '1756b6a2676c1b3369ab'
 	),
 	'data-controls.js' => array(
 		'dependencies' => array(
@@ -339,32 +312,32 @@
 			'wp-data',
 			'wp-deprecated'
 		),
-		'version' => '7e8f932da184d5537725'
+		'version' => '730061ade69d7f341014'
 	),
 	'date.js' => array(
 		'dependencies' => array(
 			'moment',
 			'wp-deprecated'
 		),
-		'version' => 'af0f72250d99230696c5'
+		'version' => 'c9f8e7dd3232716f34e9'
 	),
 	'deprecated.js' => array(
 		'dependencies' => array(
 			'wp-hooks'
 		),
-		'version' => 'fe587bac92b7d0ef760e'
+		'version' => '990e85f234fee8f7d446'
 	),
 	'dom.js' => array(
 		'dependencies' => array(
 			'wp-deprecated'
 		),
-		'version' => '7d3dc66e67257499cfc2'
+		'version' => '66a6cf58e0c4cd128af0'
 	),
 	'dom-ready.js' => array(
 		'dependencies' => array(
 			
 		),
-		'version' => '3fe927cab37bf38d6a23'
+		'version' => 'a06281ae5cf5500e9317'
 	),
 	'edit-post.js' => array(
 		'dependencies' => array(
@@ -400,7 +373,6 @@
 			'wp-style-engine',
 			'wp-theme',
 			'wp-url',
-			'wp-warning',
 			'wp-widgets'
 		),
 		'module_dependencies' => array(
@@ -409,7 +381,7 @@
 				'import' => 'static'
 			)
 		),
-		'version' => '245083963525a653bdd2'
+		'version' => '28ef50b859708963e197'
 	),
 	'edit-site.js' => array(
 		'dependencies' => array(
@@ -437,7 +409,6 @@
 			'wp-i18n',
 			'wp-keyboard-shortcuts',
 			'wp-keycodes',
-			'wp-media-utils',
 			'wp-notices',
 			'wp-patterns',
 			'wp-plugins',
@@ -457,7 +428,7 @@
 				'import' => 'static'
 			)
 		),
-		'version' => '2db6ad6e54d1104df588'
+		'version' => 'dfd078032a67983c4d32'
 	),
 	'edit-widgets.js' => array(
 		'dependencies' => array(
@@ -490,7 +461,6 @@
 			'wp-theme',
 			'wp-url',
 			'wp-viewport',
-			'wp-warning',
 			'wp-widgets'
 		),
 		'module_dependencies' => array(
@@ -499,7 +469,7 @@
 				'import' => 'static'
 			)
 		),
-		'version' => 'f665033a8ea6672cb756'
+		'version' => '899c5ac5dcb94e19d378'
 	),
 	'editor.js' => array(
 		'dependencies' => array(
@@ -549,7 +519,7 @@
 				'import' => 'static'
 			)
 		),
-		'version' => '39bb7ca3909797ba4ab3'
+		'version' => '425fffc30511d9d52e5f'
 	),
 	'element.js' => array(
 		'dependencies' => array(
@@ -557,18 +527,16 @@
 			'react-dom',
 			'wp-escape-html'
 		),
-		'version' => '5a4b1aa0e42aad8ef7db'
+		'version' => '15ba804677f72a8db97b'
 	),
 	'escape-html.js' => array(
 		'dependencies' => array(
 			
 		),
-		'version' => '87ebe53e97bba59805a5'
+		'version' => '3f093e5cca67aa0f8b56'
 	),
 	'format-library.js' => array(
 		'dependencies' => array(
-			'react',
-			'react-dom',
 			'react-jsx-runtime',
 			'wp-a11y',
 			'wp-block-editor',
@@ -581,9 +549,7 @@
 			'wp-primitives',
 			'wp-private-apis',
 			'wp-rich-text',
-			'wp-theme',
-			'wp-url',
-			'wp-warning'
+			'wp-url'
 		),
 		'module_dependencies' => array(
 			array(
@@ -591,31 +557,31 @@
 				'import' => 'dynamic'
 			)
 		),
-		'version' => 'ed2a811b6179e1947896'
+		'version' => 'f89be9586f2d9ce4545a'
 	),
 	'hooks.js' => array(
 		'dependencies' => array(
 			
 		),
-		'version' => 'f0f188028580e8dc1255'
+		'version' => '7496969728ca0f95732d'
 	),
 	'html-entities.js' => array(
 		'dependencies' => array(
 			
 		),
-		'version' => 'a976ff3a0f00bc2999a3'
+		'version' => '8c6fa5b869dfeadc4af2'
 	),
 	'i18n.js' => array(
 		'dependencies' => array(
 			'wp-hooks'
 		),
-		'version' => '1dfe7db3940c23ea9216'
+		'version' => '781d11515ad3d91786ec'
 	),
 	'is-shallow-equal.js' => array(
 		'dependencies' => array(
 			
 		),
-		'version' => '7ad271045c1fe60f5496'
+		'version' => '5d84b9f3cb50d2ce7d04'
 	),
 	'keyboard-shortcuts.js' => array(
 		'dependencies' => array(
@@ -624,13 +590,13 @@
 			'wp-element',
 			'wp-keycodes'
 		),
-		'version' => '2871b9b36c2a9aef74c4'
+		'version' => '2ed78d3b4c23f38804e0'
 	),
 	'keycodes.js' => array(
 		'dependencies' => array(
 			'wp-i18n'
 		),
-		'version' => '73137a5f59fa0d89f095'
+		'version' => 'aa1a141e3468afe7f852'
 	),
 	'list-reusable-blocks.js' => array(
 		'dependencies' => array(
@@ -642,7 +608,7 @@
 			'wp-element',
 			'wp-i18n'
 		),
-		'version' => 'da035ad6b481354267f8'
+		'version' => '2e35ebd5dbaccb5a90c5'
 	),
 	'media-utils.js' => array(
 		'dependencies' => array(
@@ -659,49 +625,40 @@
 			'wp-date',
 			'wp-deprecated',
 			'wp-element',
-			'wp-html-entities',
 			'wp-i18n',
 			'wp-keycodes',
 			'wp-notices',
-			'wp-preferences',
 			'wp-primitives',
 			'wp-private-apis',
 			'wp-theme',
 			'wp-url',
 			'wp-warning'
 		),
-		'version' => 'ee222f66a36852c3f5ff'
+		'version' => '85f1375ab5f23cd5d13c'
 	),
 	'notices.js' => array(
 		'dependencies' => array(
-			'react',
-			'react-dom',
 			'react-jsx-runtime',
-			'wp-a11y',
+			'wp-components',
+			'wp-data'
+		),
+		'version' => '218d0173a31ae7269246'
+	),
+	'nux.js' => array(
+		'dependencies' => array(
+			'react-jsx-runtime',
 			'wp-components',
 			'wp-compose',
 			'wp-data',
 			'wp-deprecated',
 			'wp-element',
 			'wp-i18n',
-			'wp-primitives',
-			'wp-private-apis',
-			'wp-theme',
-			'wp-warning'
+			'wp-primitives'
 		),
-		'version' => 'c4f2f330a4bec78fda71'
-	),
-	'nux.js' => array(
-		'dependencies' => array(
-			'wp-data',
-			'wp-deprecated'
-		),
-		'version' => '1a78c05bba2c02820a7e'
+		'version' => '14d2335a0007b36b9112'
 	),
 	'patterns.js' => array(
 		'dependencies' => array(
-			'react',
-			'react-dom',
 			'react-jsx-runtime',
 			'wp-a11y',
 			'wp-block-editor',
@@ -716,11 +673,9 @@
 			'wp-notices',
 			'wp-primitives',
 			'wp-private-apis',
-			'wp-theme',
-			'wp-url',
-			'wp-warning'
+			'wp-url'
 		),
-		'version' => '6353149476754aed8148'
+		'version' => '714c49ed2942c98d088f'
 	),
 	'plugins.js' => array(
 		'dependencies' => array(
@@ -732,7 +687,7 @@
 			'wp-is-shallow-equal',
 			'wp-primitives'
 		),
-		'version' => 'ae6e4b4315cacac54240'
+		'version' => '72e3cf01c2b3535a9432'
 	),
 	'preferences.js' => array(
 		'dependencies' => array(
@@ -748,32 +703,32 @@
 			'wp-primitives',
 			'wp-private-apis'
 		),
-		'version' => '1920d4b75ba0702395ac'
+		'version' => '035813168e404aa30193'
 	),
 	'preferences-persistence.js' => array(
 		'dependencies' => array(
 			'wp-api-fetch'
 		),
-		'version' => '63049460a74cb385aa0a'
+		'version' => 'e8033be98338d1861bca'
 	),
 	'primitives.js' => array(
 		'dependencies' => array(
 			'react-jsx-runtime',
 			'wp-element'
 		),
-		'version' => '44cc5a35c7b9fe07a838'
+		'version' => 'a5c905ec27bcd76ef287'
 	),
 	'priority-queue.js' => array(
 		'dependencies' => array(
 			
 		),
-		'version' => '6c0aa59b65d55dfd509b'
+		'version' => '1f0e89e247bc0bd3f9b9'
 	),
 	'private-apis.js' => array(
 		'dependencies' => array(
 			
 		),
-		'version' => '0286c29a68e664667316'
+		'version' => '835912f0086b9e59aed4'
 	),
 	'react-i18n.js' => array(
 		'dependencies' => array(
@@ -781,20 +736,29 @@
 			'wp-element',
 			'wp-i18n'
 		),
-		'version' => 'ba2bd3d7a3817f0494af'
+		'version' => '9b74577dbd7e50f6b77b'
 	),
 	'redux-routine.js' => array(
 		'dependencies' => array(
 			
 		),
-		'version' => 'acca2b4857d83ad1790e'
+		'version' => '64f9f5001aabc046c605'
 	),
 	'reusable-blocks.js' => array(
 		'dependencies' => array(
+			'react-jsx-runtime',
+			'wp-block-editor',
+			'wp-blocks',
+			'wp-components',
+			'wp-core-data',
 			'wp-data',
-			'wp-deprecated'
+			'wp-element',
+			'wp-i18n',
+			'wp-notices',
+			'wp-primitives',
+			'wp-url'
 		),
-		'version' => 'fd62928dce12a860a327'
+		'version' => '21d86e46535b79d9afda'
 	),
 	'rich-text.js' => array(
 		'dependencies' => array(
@@ -809,7 +773,7 @@
 			'wp-keycodes',
 			'wp-private-apis'
 		),
-		'version' => '5510dd3aa4c6acb55215'
+		'version' => '16449e6108f48327f368'
 	),
 	'router.js' => array(
 		'dependencies' => array(
@@ -819,7 +783,7 @@
 			'wp-private-apis',
 			'wp-url'
 		),
-		'version' => 'dda75cd9ff9d7e0eb19f'
+		'version' => '0249e6724784b1c2583b'
 	),
 	'server-side-render.js' => array(
 		'dependencies' => array(
@@ -833,41 +797,39 @@
 			'wp-i18n',
 			'wp-url'
 		),
-		'version' => '93e0b8da5b06ea5406ab'
+		'version' => '10a51bf05ced35b78092'
 	),
 	'shortcode.js' => array(
 		'dependencies' => array(
 			
 		),
-		'version' => 'f6273476300cc5fad4cd'
+		'version' => '11742fe18cc215d3d5ab'
 	),
 	'style-engine.js' => array(
 		'dependencies' => array(
 			
 		),
-		'version' => '6500509f32193fe14392'
+		'version' => 'faa37ce61b7ec8394b2a'
 	),
 	'theme.js' => array(
 		'dependencies' => array(
 			'react-jsx-runtime',
-			'wp-compose',
-			'wp-deprecated',
 			'wp-element',
 			'wp-private-apis'
 		),
-		'version' => '6751c71c2384cbf4a16c'
+		'version' => 'e22ce547a4420507b323'
 	),
 	'token-list.js' => array(
 		'dependencies' => array(
 			
 		),
-		'version' => 'e86ab419d8302d57822c'
+		'version' => '16f0aebdd39d87c2a84b'
 	),
 	'undo-manager.js' => array(
 		'dependencies' => array(
 			'wp-is-shallow-equal'
 		),
-		'version' => '4554fce6276d8910a4ae'
+		'version' => '27bb0ae036a2c9d4a1b5'
 	),
 	'upload-media.js' => array(
 		'dependencies' => array(
@@ -877,46 +839,37 @@
 			'wp-data',
 			'wp-element',
 			'wp-i18n',
-			'wp-private-apis'
+			'wp-private-apis',
+			'wp-url'
 		),
 		'module_dependencies' => array(
-			array(
-				'id' => '@wordpress/video-conversion/worker',
-				'import' => 'dynamic'
-			),
-			array(
-				'id' => '@wordpress/vips/worker',
-				'import' => 'dynamic'
-			)
+			
 		),
-		'version' => 'f0c2fbb0e9aa6943e40c'
+		'version' => 'd359c2cccf866d7082d2'
 	),
 	'url.js' => array(
 		'dependencies' => array(
 			
 		),
-		'version' => '3533885da07b0c3f7107'
+		'version' => 'bb0f766c3d2efe497871'
 	),
 	'viewport.js' => array(
 		'dependencies' => array(
+			'react-jsx-runtime',
 			'wp-compose',
-			'wp-data',
-			'wp-element'
+			'wp-data'
 		),
-		'version' => '756cf72bd7ed0f096e87'
+		'version' => '8614025b8075d220d78f'
 	),
 	'warning.js' => array(
 		'dependencies' => array(
 			
 		),
-		'version' => 'a0978839debc564a6608'
+		'version' => '36fdbdc984d93aee8a97'
 	),
 	'widgets.js' => array(
 		'dependencies' => array(
-			'react',
-			'react-dom',
 			'react-jsx-runtime',
-			'wp-a11y',
 			'wp-api-fetch',
 			'wp-block-editor',
 			'wp-blocks',
@@ -927,17 +880,14 @@
 			'wp-element',
 			'wp-i18n',
 			'wp-notices',
-			'wp-primitives',
-			'wp-private-apis',
-			'wp-theme',
-			'wp-warning'
+			'wp-primitives'
 		),
-		'version' => '4b51f514892c48f571c3'
+		'version' => '02b8dd683bc610f979fa'
 	),
 	'wordcount.js' => array(
 		'dependencies' => array(
 			
 		),
-		'version' => 'f0b1f0e977b2ff6e0132'
+		'version' => '3b928d5db8724a8614dd'
 	)
 );

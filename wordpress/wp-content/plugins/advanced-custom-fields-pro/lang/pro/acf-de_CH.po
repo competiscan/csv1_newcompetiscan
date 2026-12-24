@@ -375,6 +375,8 @@ msgid "Add New Layout"
 msgstr "Neues Layout hinzufügen"
 
 #: pro/fields/class-acf-field-flexible-content.php:564
+#, fuzzy
+#| msgid "Add layout"
 msgid "Add Layout"
 msgstr "Layout hinzufügen"
 
@@ -601,6 +603,9 @@ msgid "Preview Size"
 msgstr "Masse der Vorschau"
 
 #: pro/fields/class-acf-field-gallery.php:844
+#, fuzzy
+#| msgid "%s requires at least %s selection"
+#| msgid_plural "%s requires at least %s selections"
 msgid "%1$s requires at least %2$s selection"
 msgid_plural "%1$s requires at least %2$s selections"
 msgstr[0] "%s benötigt mindestens %s Selektion"
@@ -698,6 +703,8 @@ msgid "Add row"
 msgstr "Eintrag hinzufügen"
 
 #: pro/fields/class-acf-repeater-table.php:403
+#, fuzzy
+#| msgid "Duplicate"
 msgid "Duplicate row"
 msgstr "Duplizieren"
 
@@ -830,6 +837,8 @@ msgid "Check For Updates"
 msgstr ""
 
 #: pro/admin/views/html-settings-updates.php:121
+#, fuzzy
+#| msgid "Please enter your license key above to unlock updates"
 msgid "Enter your license key to unlock updates"
 msgstr ""
 "Bitte gib oben Deinen Lizenzschlüssel ein um die Update-Fähigkeit "

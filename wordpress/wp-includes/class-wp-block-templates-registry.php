@@ -36,8 +36,6 @@ final class WP_Block_Templates_Registry {
 	 * @param string $template_name Template name including namespace.
 	 * @param array  $args          Optional. Array of template arguments.
 	 * @return WP_Block_Template|WP_Error The registered template on success, or WP_Error on failure.
-	 *
-	 * @phpstan-param lowercase-string&non-falsy-string $template_name
 	 */
 	public function register( $template_name, $args = array() ) {
 
@@ -244,7 +242,9 @@ final class WP_Block_Templates_Registry {
 	 * @return WP_Block_Templates_Registry The main instance.
 	 */
 	public static function get_instance() {
-		self::$instance ??= new self();
+		if ( null === self::$instance ) {
+			self::$instance = new self();
+		}
 
 		return self::$instance;
 	}

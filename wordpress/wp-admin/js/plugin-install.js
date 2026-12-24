@@ -6,11 +6,6 @@
 
 /* global tb_click, tb_remove, tb_position */
 
-/**
- * Initializes the plugin install screens.
- *
- * @param {JQueryStatic} $ The jQuery object.
- */
 jQuery( function( $ ) {
 
 	var tbWindow,
@@ -25,7 +20,7 @@ jQuery( function( $ ) {
 
 	window.tb_position = function() {
 		var width = $( window ).width(),
-			H = $( window ).height() - ( ( 792 < width ) ? 60 : 40 ),
+			H = $( window ).height() - ( ( 792 < width ) ? 60 : 20 ),
 			W = ( 792 < width ) ? 772 : width - 20;
 
 		tbWindow = $( '#TB_window' );
@@ -83,9 +78,6 @@ jQuery( function( $ ) {
 			$focusedBefore.trigger( 'focus' );
 		});
 
-	/**
-	 * Initializes the plugin details modal dialog after the iframe has fully loaded.
-	 */
 	function iframeLoaded() {
 		var $iframe = tbWindow.find( '#TB_iframeContent' );
 
@@ -117,9 +109,8 @@ jQuery( function( $ ) {
 		});
 	}
 
-	/**
-	 * Gets the tabbable elements and detaches/attaches the keydown event.
-	 *
+	/*
+	 * Get the tabbable elements and detach/attach the keydown event.
 	 * Called after the iframe has fully loaded so we have all the elements we need.
 	 * Called again each time a Tab gets clicked.
 	 * @todo Consider to implement a WordPress general utility for this and don't use jQuery UI.
@@ -142,11 +133,7 @@ jQuery( function( $ ) {
 		});
 	}
 
-	/**
-	 * Constrains tabbing within the plugin modal dialog.
-	 *
-	 * @param {JQuery.Event} event The keydown event.
-	 */
+	// Constrain tabbing within the plugin modal dialog.
 	function constrainTabbing( event ) {
 		if ( 9 !== event.which ) {
 			return;
@@ -161,13 +148,11 @@ jQuery( function( $ ) {
 		}
 	}
 
-	/**
-	 * Opens the Plugin details modal.
-	 *
-	 * The event is delegated to get also the links in the plugins search tab,
-	 * after the Ajax search rebuilds the HTML. It's delegated on the closest
-	 * ancestor and not on the body to avoid conflicts with other handlers, see
-	 * Trac ticket #43082.
+	/*
+	 * Open the Plugin details modal. The event is delegated to get also the links
+	 * in the plugins search tab, after the Ajax search rebuilds the HTML. It's
+	 * delegated on the closest ancestor and not on the body to avoid conflicts
+	 * with other handlers, see Trac ticket #43082.
 	 */
 	$( '.wrap' ).on( 'click', '.thickbox.open-plugin-details-modal', function( e ) {
 		// The `data-title` attribute is used only in the Plugin screens.
@@ -218,7 +203,7 @@ jQuery( function( $ ) {
 
 		// Flip the content.
 		$( '#section-holder div.section' ).hide(); // Hide 'em all.
-		$( '#section-' + CSS.escape( tab ) ).show();
+		$( '#section-' + tab ).show();
 	});
 
 	/*

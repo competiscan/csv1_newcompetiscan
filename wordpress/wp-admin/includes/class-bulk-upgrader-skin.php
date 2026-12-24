@@ -141,18 +141,7 @@ class Bulk_Upgrader_Skin extends WP_Upgrader_Skin {
 			}
 			$this->error = implode( ', ', $messages );
 		}
-		$js_function = <<<'JS'
-			( selector ) => {
-				jQuery( selector ).hide();
-			}
-			JS;
-		wp_print_inline_script_tag(
-			sprintf(
-				'( %s )( %s );',
-				$js_function,
-				wp_json_encode( '.waiting-' . $this->upgrader->update_current, JSON_HEX_TAG | JSON_UNESCAPED_SLASHES )
-			)
-		);
+		echo '<script>jQuery(\'.waiting-' . esc_js( $this->upgrader->update_current ) . '\').hide();</script>';
 	}
 
 	/**
@@ -183,18 +172,7 @@ class Bulk_Upgrader_Skin extends WP_Upgrader_Skin {
 	public function before( $title = '' ) {
 		$this->in_loop = true;
 		printf( '<h2>' . $this->upgrader->strings['skin_before_update_header'] . ' <span class="spinner waiting-' . $this->upgrader->update_current . '"></span></h2>', $title, $this->upgrader->update_current, $this->upgrader->update_count );
-		$js_function = <<<'JS'
-			( selector ) => {
-				jQuery( selector ).css( 'display', 'inline-block' );
-			}
-			JS;
-		wp_print_inline_script_tag(
-			sprintf(
-				'( %s )( %s );',
-				$js_function,
-				wp_json_encode( '.waiting-' . $this->upgrader->update_current, JSON_HEX_TAG | JSON_UNESCAPED_SLASHES )
-			)
-		);
+		echo '<script>jQuery(\'.waiting-' . esc_js( $this->upgrader->update_current ) . '\').css("display", "inline-block");</script>';
 		// This progress messages div gets moved via JavaScript when clicking on "More details.".
 		echo '<div class="update-messages hide-if-js" id="progress-' . esc_attr( $this->upgrader->update_current ) . '"><p>';
 		$this->flush_output();
@@ -222,18 +200,7 @@ class Bulk_Upgrader_Skin extends WP_Upgrader_Skin {
 				)
 			);
 
-			$js_function = <<<'JS'
-				( selector ) => {
-					jQuery( selector ).show();
-				}
-				JS;
-			wp_print_inline_script_tag(
-				sprintf(
-					'( %s )( %s );',
-					$js_function,
-					wp_json_encode( '#progress-' . $this->upgrader->update_current, JSON_HEX_TAG | JSON_UNESCAPED_SLASHES )
-				)
-			);
+			echo '<script>jQuery(\'#progress-' . esc_js( $this->upgrader->update_current ) . '\').show();</script>';
 		}
 		if ( $this->result && ! is_wp_error( $this->result ) ) {
 			if ( ! $this->error ) {
@@ -243,18 +210,7 @@ class Bulk_Upgrader_Skin extends WP_Upgrader_Skin {
 					'</p></div>';
 			}
 
-			$js_function = <<<'JS'
-				( selector ) => {
-					jQuery( selector ).hide();
-				}
-				JS;
-			wp_print_inline_script_tag(
-				sprintf(
-					'( %s )( %s );',
-					$js_function,
-					wp_json_encode( '.waiting-' . $this->upgrader->update_current, JSON_HEX_TAG | JSON_UNESCAPED_SLASHES )
-				)
-			);
+			echo '<script>jQuery(\'.waiting-' . esc_js( $this->upgrader->update_current ) . '\').hide();</script>';
 		}
 
 		$this->reset();

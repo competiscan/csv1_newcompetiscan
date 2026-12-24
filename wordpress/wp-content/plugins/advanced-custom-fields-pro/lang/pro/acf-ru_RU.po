@@ -370,6 +370,8 @@ msgid "Add New Layout"
 msgstr "Добавить новый макет"
 
 #: pro/fields/class-acf-field-flexible-content.php:564
+#, fuzzy
+#| msgid "Add layout"
 msgid "Add Layout"
 msgstr "Добавить макет"
 
@@ -697,6 +699,8 @@ msgid "Add row"
 msgstr "Добавить"
 
 #: pro/fields/class-acf-repeater-table.php:403
+#, fuzzy
+#| msgid "Duplicate"
 msgid "Duplicate row"
 msgstr "Дублировать"
 
@@ -828,6 +832,8 @@ msgid "Check For Updates"
 msgstr ""
 
 #: pro/admin/views/html-settings-updates.php:121
+#, fuzzy
+#| msgid "Please enter your license key above to unlock updates"
 msgid "Enter your license key to unlock updates"
 msgstr "Пожалуйста введите ваш номер лицензии для разблокировки обновлений"
 

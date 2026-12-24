@@ -369,6 +369,8 @@ msgid "Add New Layout"
 msgstr "إضافة مخطط جديد"
 
 #: pro/fields/class-acf-field-flexible-content.php:564
+#, fuzzy
+#| msgid "Add layout"
 msgid "Add Layout"
 msgstr "إضافة مخطط جديد"
 
@@ -599,6 +601,9 @@ msgid "Preview Size"
 msgstr "حجم المعاينة"
 
 #: pro/fields/class-acf-field-gallery.php:844
+#, fuzzy
+#| msgid "%s requires at least %s selection"
+#| msgid_plural "%s requires at least %s selections"
 msgid "%1$s requires at least %2$s selection"
 msgid_plural "%1$s requires at least %2$s selections"
 msgstr[0] "%s يتطلب على الأقل %s تحديد"
@@ -700,6 +705,8 @@ msgid "Add row"
 msgstr "إضافة صف"
 
 #: pro/fields/class-acf-repeater-table.php:403
+#, fuzzy
+#| msgid "Duplicate"
 msgid "Duplicate row"
 msgstr "تكرار"
 
@@ -831,6 +838,8 @@ msgid "Check For Updates"
 msgstr ""
 
 #: pro/admin/views/html-settings-updates.php:121
+#, fuzzy
+#| msgid "Please enter your license key above to unlock updates"
 msgid "Enter your license key to unlock updates"
 msgstr "يرجى إدخال مفتاح الترخيص أعلاه لإلغاء تأمين التحديثات"
 

@@ -19,7 +19,9 @@ function wp_register_anchor_support( WP_Block_Type $block_type ) {
 		return;
 	}
 
-	$block_type->attributes ??= array();
+	if ( ! isset( $block_type->attributes ) ) {
+		$block_type->attributes = array();
+	}
 
 	if ( ! array_key_exists( 'anchor', $block_type->attributes ) ) {
 		$block_type->attributes['anchor'] = array(

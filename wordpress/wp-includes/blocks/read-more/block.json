@@ -20,11 +20,6 @@
 	"supports": {
 		"anchor": true,
 		"html": false,
-		"background": {
-			"backgroundImage": true,
-			"backgroundSize": true,
-			"gradient": true
-		},
 		"color": {
 			"gradients": true,
 			"text": true
@@ -43,10 +38,6 @@
 				"textDecoration": true
 			}
 		},
-		"dimensions": {
-			"minHeight": true,
-			"minWidth": true
-		},
 		"spacing": {
 			"margin": [ "top", "bottom" ],
 			"padding": true,
@@ -57,13 +48,11 @@
 		"__experimentalBorder": {
 			"color": true,
 			"radius": true,
-			"style": true,
 			"width": true,
 			"__experimentalDefaultControls": {
 				"width": true
 			}
 		},
-		"shadow": true,
 		"interactivity": {
 			"clientNavigation": true
 		}

@@ -31,17 +31,6 @@ class WP_MS_Themes_List_Table extends WP_List_Table {
 	protected $show_autoupdates = true;
 
 	/**
-	 * The auto-update message shown for themes with an update available.
-	 *
-	 * Determined once per list table, as it is the same for every theme.
-	 *
-	 * @since 7.2.0
-	 *
-	 * @var string|null Null until first needed.
-	 */
-	private $auto_update_message = null;
-
-	/**
 	 * Constructor.
 	 *
 	 * @since 3.1.0
@@ -70,7 +59,7 @@ class WP_MS_Themes_List_Table extends WP_List_Table {
 
 		$page = $this->get_pagenum();
 
-		$this->is_site_themes = 'site-themes-network' === $this->screen->id;
+		$this->is_site_themes = ( 'site-themes-network' === $this->screen->id ) ? true : false;
 
 		if ( $this->is_site_themes ) {
 			$this->site_id = isset( $_REQUEST['id'] ) ? (int) $_REQUEST['id'] : 0;
@@ -84,8 +73,6 @@ class WP_MS_Themes_List_Table extends WP_List_Table {
 	 * Gets the list of CSS classes for the table tag.
 	 *
 	 * @return string[] The list of CSS classes.
-	 *
-	 * @phpstan-return non-empty-list<string>
 	 */
 	protected function get_table_classes() {
 		// @todo Remove and add CSS for .themes.
@@ -737,7 +724,7 @@ class WP_MS_Themes_List_Table extends WP_List_Table {
 				$pre . $theme->errors()->get_error_message(),
 				array(
 					'type'               => 'error',
-					'additional_classes' => array( 'inline' ),
+					'additional_classes' => 'inline',
 				)
 			);
 		}
@@ -878,14 +865,10 @@ class WP_MS_Themes_List_Table extends WP_List_Table {
 		}
 
 		if ( isset( $available_updates->response[ $stylesheet ] ) ) {
-			if ( null === $this->auto_update_message ) {
-				$this->auto_update_message = wp_get_auto_update_message( 'theme' );
-			}
-
 			$html[] = sprintf(
 				'<div class="auto-update-time%s">%s</div>',
 				$time_class,
-				$this->auto_update_message
+				wp_get_auto_update_message()
 			);
 		}
 
@@ -957,11 +940,11 @@ class WP_MS_Themes_List_Table extends WP_List_Table {
 
 			switch ( $column_name ) {
 				case 'cb':
-					echo '<td class="check-column">';
+					echo '<th scope="row" class="check-column">';
 
 					$this->column_cb( $item );
 
-					echo '</td>';
+					echo '</th>';
 					break;
 
 				case 'name':
@@ -983,11 +966,11 @@ class WP_MS_Themes_List_Table extends WP_List_Table {
 						}
 					}
 
-					echo "<th scope='row' class='theme-title column-primary{$extra_classes}' aria-label='" . esc_attr( $item->display( 'Name' ) ) . "'><strong>" . $item->display( 'Name' ) . $active_theme_label . '</strong>';
+					echo "<td class='theme-title column-primary{$extra_classes}'><strong>" . $item->display( 'Name' ) . $active_theme_label . '</strong>';
 
 					$this->column_name( $item );
 
-					echo '</th>';
+					echo '</td>';
 					break;
 
 				case 'description':

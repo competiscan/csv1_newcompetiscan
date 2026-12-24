@@ -23,85 +23,32 @@ if ( ! class_exists( 'Translation_Entry', false ) ) :
 		 */
 		public $is_plural = false;
 
-		/**
-		 * The string to translate.
-		 *
-		 * @var string|null
-		 */
-		public $singular = null;
-
-		/**
-		 * The plural form of the string.
-		 *
-		 * @var string|null
-		 */
-		public $plural = null;
-
-		/**
-		 * Translations of the string and possibly its plural forms.
-		 *
-		 * Plural forms which have not been filled in are null.
-		 *
-		 * @var (string|null)[]
-		 */
-		public $translations = array();
-
-		/**
-		 * Context of the string, used to differentiate two equal strings used in different contexts.
-		 *
-		 * @var string|null
-		 */
-		public $context = null;
-
-		/**
-		 * Comments left by translators.
-		 *
-		 * @var string
-		 */
+		public $context             = null;
+		public $singular            = null;
+		public $plural              = null;
+		public $translations        = array();
 		public $translator_comments = '';
+		public $extracted_comments  = '';
+		public $references          = array();
+		public $flags               = array();
 
 		/**
-		 * Comments left by developers.
-		 *
-		 * @var string
-		 */
-		public $extracted_comments = '';
-
-		/**
-		 * Places in the code this string is used, in relative_to_root_path/file.php:linenum form.
-		 *
-		 * @var string[]
-		 */
-		public $references = array();
-
-		/**
-		 * Flags like php-format.
-		 *
-		 * @var string[]
-		 */
-		public $flags = array();
-
-		/**
-		 * Constructor.
-		 *
-		 * @since 2.8.0
-		 *
 		 * @param array $args {
-		 *     Optional. Array of arguments. Default empty array.
+		 *     Arguments array, supports the following keys:
 		 *
-		 *     @type string          $singular            The string to translate, if omitted an
-		 *                                                empty entry will be created.
-		 *     @type string          $plural              The plural form of the string, setting
-		 *                                                this will set `$is_plural` to true.
-		 *     @type (string|null)[] $translations        Translations of the string and possibly
-		 *                                                its plural forms.
-		 *     @type string          $context             A string differentiating two equal strings
-		 *                                                used in different contexts.
-		 *     @type string          $translator_comments Comments left by translators.
-		 *     @type string          $extracted_comments  Comments left by developers.
-		 *     @type string[]        $references          Places in the code this string is used, in
-		 *                                                relative_to_root_path/file.php:linenum form.
-		 *     @type string[]        $flags               Flags like php-format.
+		 *     @type string $singular            The string to translate, if omitted an
+		 *                                       empty entry will be created.
+		 *     @type string $plural              The plural form of the string, setting
+		 *                                       this will set `$is_plural` to true.
+		 *     @type array  $translations        Translations of the string and possibly
+		 *                                       its plural forms.
+		 *     @type string $context             A string differentiating two equal strings
+		 *                                       used in different contexts.
+		 *     @type string $translator_comments Comments left by translators.
+		 *     @type string $extracted_comments  Comments left by developers.
+		 *     @type array  $references          Places in the code this string is used, in
+		 *                                       relative_to_root_path/file.php:linenum form.
+		 *     @type array  $flags               Flags like php-format.
 		 * }
 		 */
 		public function __construct( $args = array() ) {
@@ -134,8 +81,6 @@ if ( ! class_exists( 'Translation_Entry', false ) ) :
 		 * @deprecated 5.4.0 Use __construct() instead.
 		 *
 		 * @see Translation_Entry::__construct()
-		 *
-		 * @param array $args Optional. Array of arguments. Default empty array.
 		 */
 		public function Translation_Entry( $args = array() ) {
 			_deprecated_constructor( self::class, '5.4.0', static::class );

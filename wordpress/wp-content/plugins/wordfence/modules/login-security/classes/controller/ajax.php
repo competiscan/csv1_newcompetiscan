@@ -680,41 +680,37 @@ class Controller_AJAX {
 				if ($errors !== true) {
 					if (count($errors) == 1) {
 						$e = array_shift($errors);
-						$response = array('error' => esc_html(sprintf(/* translators: Error message. */ __('An error occurred while saving the configuration: %s', 'wordfence'), $e)));
+						self::send_json(array('error' => esc_html(sprintf(/* translators: Error message. */ __('An error occurred while saving the configuration: %s', 'wordfence'), $e))));
 					}
 					else if (count($errors) > 1) {
 						$compoundMessage = array();
 						foreach ($errors as $e) {
 							$compoundMessage[] = esc_html($e);
 						}
-						$response = array(
+						self::send_json(array(
 							'error' => wp_kses(sprintf(__('Errors occurred while saving the configuration: %s', 'wordfence'), '<ul><li>' . implode('</li><li>', $compoundMessage) . '</li></ul>'), array('ul'=>array(), 'li'=>array())),
 							'html' => true,
-						);
+						));
 					}
-					else {
-						$response = array('error' => esc_html__('Errors occurred while saving the configuration.', 'wordfence'));
-					}
+					
+					self::send_json(array(
+						'error' => esc_html__('Errors occurred while saving the configuration.', 'wordfence'),
+					));
 				}
-				else {
-					$settings = Controller_Settings::shared();
-					$requiresCaptchaValidation = $settings->recaptcha_validation_required($changes);
-					$token = isset($_POST['recaptcha_validation_token']) && is_string($_POST['recaptcha_validation_token']) ? $_POST['recaptcha_validation_token'] : '';
-					if (!$settings->set_multiple($changes, false, array('recaptcha_token' => $token))) {
-						$response = array('error' => $requiresCaptchaValidation ? esc_html__('Unable to validate the reCAPTCHA keys. Check both keys and try again.', 'wordfence') : esc_html__('Errors occurred while saving the configuration.', 'wordfence'));
-					}
-					if (!isset($response)) {
-						if (array_key_exists(Controller_Settings::OPTION_ENABLE_WOOCOMMERCE_ACCOUNT_INTEGRATION, $changes) || array_key_exists(Controller_Settings::OPTION_ENABLE_WOOCOMMERCE_INTEGRATION, $changes)) {
-							Controller_WordfenceLS::shared()->refresh_rewrite_rules();
-						}
-						$response = array('success' => true);
-					}
-				}
+				
+				Controller_Settings::shared()->set_multiple($changes);
+
+				if (array_key_exists(Controller_Settings::OPTION_ENABLE_WOOCOMMERCE_ACCOUNT_INTEGRATION, $changes) || array_key_exists(Controller_Settings::OPTION_ENABLE_WOOCOMMERCE_INTEGRATION, $changes))
+					Controller_WordfenceLS::shared()->refresh_rewrite_rules();
+				
+				$response = array('success' => true);
+				self::send_json($response);
 			}
 			catch (\Exception $e) {
-				$response = array('error' => $e->getMessage());
+				self::send_json(array(
+					'error' => $e->getMessage(),
+				));
 			}
-			self::send_json($response);
 		}
 		
 		self::send_json(array(
@@ -804,9 +800,6 @@ class Controller_AJAX {
 				$send = true;
 			}
 			else if ($maybe2FAInGracePeriod && !Controller_Users::shared()->has_2fa_active($user)) {
-				if (empty($url)) {
-					$userUrl .= '#top#manage';
-				}
 				$subject = sprintf(/* translators: site url */ __('2FA will soon be required on %s', 'wordfence'), home_url());
 				$requiredDate = Controller_Time::format_local_time('F j, Y g:i A', $maybe2FARequiredAt);
 				

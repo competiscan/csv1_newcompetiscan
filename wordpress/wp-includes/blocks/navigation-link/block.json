@@ -2,7 +2,7 @@
 	"$schema": "https://schemas.wp.org/trunk/block.json",
 	"apiVersion": 3,
 	"name": "core/navigation-link",
-	"title": "Navigation Link",
+	"title": "Custom Link",
 	"category": "design",
 	"parent": [ "core/navigation" ],
 	"allowedBlocks": [
@@ -83,11 +83,6 @@
 		"renaming": false,
 		"interactivity": {
 			"clientNavigation": true
-		}
-	},
-	"selectors": {
-		"states": {
-			"-current": ".wp-block-navigation .current-menu-item"
 		}
 	},
 	"editorStyle": "wp-block-navigation-link-editor",

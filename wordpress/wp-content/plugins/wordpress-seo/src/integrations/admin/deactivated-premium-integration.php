@@ -29,9 +29,7 @@ class Deactivated_Premium_Integration implements Integration_Interface {
 	private $admin_asset_manager;
 
 	/**
-	 * Returns the conditionals based in which this loadable should be active.
-	 *
-	 * @return array<string>
+	 * {@inheritDoc}
 	 */
 	public static function get_conditionals() {
 		return [ Admin_Conditional::class, Non_Multisite_Conditional::class ];
@@ -52,11 +50,7 @@ class Deactivated_Premium_Integration implements Integration_Interface {
 	}
 
 	/**
-	 * Initializes the integration.
-	 *
-	 * This is the place to register hooks and filters.
-	 *
-	 * @return void
+	 * {@inheritDoc}
 	 */
 	public function register_hooks() {
 		\add_action( 'admin_notices', [ $this, 'premium_deactivated_notice' ] );
@@ -116,7 +110,6 @@ class Deactivated_Premium_Integration implements Integration_Interface {
                 function dismiss_premium_deactivated_notice(){
                     var data = {
                     'action': 'dismiss_premium_deactivated_notice',
-                    'nonce': '" . \esc_js( \wp_create_nonce( 'wpseo-dismiss-premium-deactivated-notice' ) ) . "',
                     };
 
                     jQuery( '#yoast-premium-deactivated-notice' ).hide();
@@ -138,14 +131,6 @@ class Deactivated_Premium_Integration implements Integration_Interface {
 	 * @return bool
 	 */
 	public function dismiss_premium_deactivated_notice() {
-		if ( ! \check_ajax_referer( 'wpseo-dismiss-premium-deactivated-notice', 'nonce', false ) ) {
-			return false;
-		}
-
-		if ( ! \current_user_can( 'activate_plugin', 'wordpress-seo-premium/wp-seo-premium.php' ) ) {
-			return false;
-		}
-
 		return $this->options_helper->set( 'dismiss_premium_deactivated_notice', true );
 	}
 

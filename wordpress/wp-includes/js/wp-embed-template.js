@@ -1,13 +1,6 @@
 /**
  * @output wp-includes/js/wp-embed-template.js
  */
-
-/**
- * IIFE setup function.
- *
- * @param {Window}   window   The global window object.
- * @param {Document} document The global document object.
- */
 (function ( window, document ) {
 	'use strict';
 
@@ -17,12 +10,6 @@
 		secretTimeout,
 		resizing;
 
-	/**
-	 * Sends a message to the parent window.
-	 *
-	 * @param {string} message The message type (e.g., 'height', 'link').
-	 * @param {*}      value   The message value. Type depends on message (number for height, string for link).
-	 */
 	function sendEmbedMessage( message, value ) {
 		window.parent.postMessage( {
 			message: message,
@@ -38,12 +25,6 @@
 		sendEmbedMessage( 'height', Math.ceil( document.body.getBoundingClientRect().height ) );
 	}
 
-	/**
-	 * Runs on DomContentLoaded and load event.
-	 *
-	 * Exits early on the load event if the earlier event has
-	 * successfully fired.
-	 */
 	function onLoad() {
 		if ( loaded ) {
 			return;
@@ -60,24 +41,18 @@
 
 		if ( share_input ) {
 			for ( i = 0; i < share_input.length; i++ ) {
-				share_input[ i ].addEventListener( 'click', function ( event ) {
-					event.target.select();
+				share_input[ i ].addEventListener( 'click', function ( e ) {
+					e.target.select();
 				} );
 			}
 		}
 
-		/**
-		 * Open share dialog within embed iframe.
-		 */
 		function openSharingDialog() {
 			share_dialog.className = share_dialog.className.replace( 'hidden', '' );
 			// Initial focus should go on the currently selected tab in the dialog.
 			document.querySelector( '.wp-embed-share-tab-button [aria-selected="true"]' ).focus();
 		}
 
-		/**
-		 * Close share dialog within embed iframe.
-		 */
 		function closeSharingDialog() {
 			share_dialog.className += ' hidden';
 			document.querySelector( '.wp-embed-share-dialog-open' ).focus();
@@ -95,35 +70,24 @@
 			} );
 		}
 
-		/**
-		 * Click event handler for share button.
-		 *
-		 * @param {MouseEvent} event Event handler.
-		 */
-		function shareClickHandler( event ) {
+		function shareClickHandler( e ) {
 			var currentTab = document.querySelector( '.wp-embed-share-tab-button [aria-selected="true"]' );
 			currentTab.setAttribute( 'aria-selected', 'false' );
 			document.querySelector( '#' + currentTab.getAttribute( 'aria-controls' ) ).setAttribute( 'aria-hidden', 'true' );
 
-			event.target.setAttribute( 'aria-selected', 'true' );
-			document.querySelector( '#' + event.target.getAttribute( 'aria-controls' ) ).setAttribute( 'aria-hidden', 'false' );
+			e.target.setAttribute( 'aria-selected', 'true' );
+			document.querySelector( '#' + e.target.getAttribute( 'aria-controls' ) ).setAttribute( 'aria-hidden', 'false' );
 		}
 
-		/**
-		 * Keyboard event handler for share button.
-		 *
-		 * @param {KeyboardEvent} event Event handler.
-		 * @return {boolean|void} Returns false if default action is to be prevented.
-		 */
-		function shareKeyHandler( event ) {
-			var target = event.target,
+		function shareKeyHandler( e ) {
+			var target = e.target,
 				previousSibling = target.parentElement.previousElementSibling,
 				nextSibling = target.parentElement.nextElementSibling,
 				newTab, newTabChild;
 
-			if ( 37 === event.keyCode ) {
+			if ( 37 === e.keyCode ) {
 				newTab = previousSibling;
-			} else if ( 39 === event.keyCode ) {
+			} else if ( 39 === e.keyCode ) {
 				newTab = nextSibling;
 			} else {
 				return false;
@@ -155,29 +119,24 @@
 			}
 		}
 
-		document.addEventListener( 'keydown', function ( event ) {
-			if ( 27 === event.keyCode && -1 === share_dialog.className.indexOf( 'hidden' ) ) {
+		document.addEventListener( 'keydown', function ( e ) {
+			if ( 27 === e.keyCode && -1 === share_dialog.className.indexOf( 'hidden' ) ) {
 				closeSharingDialog();
-			} else if ( 9 === event.keyCode ) {
-				constrainTabbing( event );
+			} else if ( 9 === e.keyCode ) {
+				constrainTabbing( e );
 			}
 		}, false );
 
-		/**
-		 * Constrain tabbing to share dialog when open.
-		 *
-		 * @param {KeyboardEvent} event Event object.
-		 */
-		function constrainTabbing( event ) {
+		function constrainTabbing( e ) {
 			// Need to re-get the selected tab each time.
 			var firstFocusable = document.querySelector( '.wp-embed-share-tab-button [aria-selected="true"]' );
 
-			if ( share_dialog_close === event.target && ! event.shiftKey ) {
+			if ( share_dialog_close === e.target && ! e.shiftKey ) {
 				firstFocusable.focus();
-				event.preventDefault();
-			} else if ( firstFocusable === event.target && event.shiftKey ) {
+				e.preventDefault();
+			} else if ( firstFocusable === e.target && e.shiftKey ) {
 				share_dialog_close.focus();
-				event.preventDefault();
+				e.preventDefault();
 			}
 		}
 
@@ -195,16 +154,15 @@
 
 		/**
 		 * Detect clicks to external (_top) links.
-		 *
-		 * @param {MouseEvent} event The click event object.
 		 */
-		function linkClickHandler( event ) {
-			/*
-			 * The href property resolves to an absolute URL, which the parent window requires.
-			 * Elements whose href is not a string, such as SVG anchors, are skipped.
-			 */
-			var link = event.target.closest( '[href]' ),
-				href = 'string' === typeof link?.href ? link.href : null;
+		function linkClickHandler( e ) {
+			var target = e.target,
+				href;
+			if ( target.hasAttribute( 'href' ) ) {
+				href = target.getAttribute( 'href' );
+			} else {
+				href = target.parentElement.getAttribute( 'href' );
+			}
 
 			// Only catch clicks from the primary mouse button, without any modifiers.
 			if ( event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ) {
@@ -214,7 +172,7 @@
 			// Send link target to the parent (embedding) site.
 			if ( href ) {
 				sendEmbedMessage( 'link', href );
-				event.preventDefault();
+				e.preventDefault();
 			}
 		}
 
@@ -237,7 +195,7 @@
 	/**
 	 * Message handler.
 	 *
-	 * @param {MessageEvent} event The message event object.
+	 * @param {MessageEvent} event
 	 */
 	function onMessage( event ) {
 		var data = event.data;

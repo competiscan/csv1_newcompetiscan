@@ -13,15 +13,6 @@
 		"align": [ "wide", "full" ],
 		"html": false,
 		"__experimentalExposeControlsToChildren": true,
-		"background": {
-			"backgroundImage": true,
-			"backgroundSize": true,
-			"gradient": true,
-			"__experimentalDefaultControls": {
-				"backgroundImage": true,
-				"gradient": true
-			}
-		},
 		"color": {
 			"gradients": true,
 			"text": false,
@@ -50,10 +41,6 @@
 				"fontSize": true
 			}
 		},
-		"dimensions": {
-			"minHeight": true,
-			"minWidth": true
-		},
 		"__experimentalBorder": {
 			"color": true,
 			"radius": true,
@@ -77,8 +64,7 @@
 			"clientNavigation": true
 		},
 		"listView": true,
-		"contentRole": true,
-		"shadow": true
+		"contentRole": true
 	},
 	"editorStyle": "wp-block-buttons-editor",
 	"style": "wp-block-buttons"

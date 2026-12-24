@@ -17,8 +17,8 @@ class WP_Site_Health {
 	public $is_mariadb                   = false;
 	private $mysql_server_version        = '';
 	private $mysql_required_version      = '5.5';
-	private $mysql_recommended_version   = '8.4';
-	private $mariadb_recommended_version = '10.11';
+	private $mysql_recommended_version   = '8.0';
+	private $mariadb_recommended_version = '10.6';
 
 	public $php_memory_limit;
 
@@ -77,7 +77,9 @@ class WP_Site_Health {
 	 * @return WP_Site_Health|null
 	 */
 	public static function get_instance() {
-		self::$instance ??= new WP_Site_Health();
+		if ( null === self::$instance ) {
+			self::$instance = new WP_Site_Health();
+		}
 
 		return self::$instance;
 	}
@@ -165,17 +167,7 @@ class WP_Site_Health {
 	 * @since 5.4.0
 	 *
 	 * @param callable $callback
-	 * @return array{
-	 *     label: string,
-	 *     status: 'good'|'recommended'|'critical',
-	 *     badge: array{
-	 *         label: string,
-	 *         color: string,
-	 *     },
-	 *     description: string,
-	 *     actions: string,
-	 *     test: string,
-	 * }
+	 * @return mixed|void
 	 */
 	private function perform_test( $callback ) {
 		/**
@@ -525,6 +517,7 @@ class WP_Site_Health {
 
 		$has_default_theme   = false;
 		$has_unused_themes   = false;
+		$show_unused_themes  = true;
 		$using_default_theme = false;
 
 		// Populate a list of all themes available in the install.
@@ -618,7 +611,7 @@ class WP_Site_Health {
 			}
 		}
 
-		if ( $has_unused_themes && ! is_multisite() ) {
+		if ( $has_unused_themes && $show_unused_themes && ! is_multisite() ) {
 
 			// This is a child theme, so we want to be a bit more explicit in our messages.
 			if ( $active_theme->parent() ) {
@@ -1354,7 +1347,7 @@ class WP_Site_Health {
 			$result['description'] .= sprintf(
 				'<p>%s</p>',
 				sprintf(
-					'<span class="dashicons error" aria-hidden="true"></span><span class="screen-reader-text">%s</span> %s',
+					'<span class="error"><span class="screen-reader-text">%s</span></span> %s',
 					/* translators: Hidden accessibility text. */
 					__( 'Error' ),
 					sprintf(
@@ -1901,7 +1894,7 @@ class WP_Site_Health {
 		$default_role       = get_option( 'default_role' );
 
 		$result = array(
-			'label'       => __( 'New users are not given a privileged role' ),
+			'label'       => __( 'Open Registration with privileged default role' ),
 			'status'      => 'good',
 			'badge'       => array(
 				'label' => __( 'Security' ),
@@ -1913,8 +1906,7 @@ class WP_Site_Health {
 		);
 
 		if ( $users_can_register && in_array( $default_role, array( 'editor', 'administrator' ), true ) ) {
-			$result['label']       = __( 'Open registration with a privileged default role' );
-			$result['description'] = '<p>' . __( 'Registration is open to anyone, and the default role is set to a privileged role.' ) . '</p>';
+			$result['description'] = __( 'Registration is open to anyone, and the default role is set to a privileged role.' );
 			$result['status']      = 'critical';
 			$result['actions']     = sprintf(
 				'<p><a href="%s">%s</a></p>',
@@ -2210,6 +2202,9 @@ class WP_Site_Health {
 			'Cache-Control' => 'no-cache',
 			'X-WP-Nonce'    => wp_create_nonce( 'wp_rest' ),
 		);
+		/** This filter is documented in wp-includes/class-wp-http-streams.php */
+		$sslverify = apply_filters( 'https_local_ssl_verify', false );
+
 		// Include Basic auth in loopback requests.
 		if ( isset( $_SERVER['PHP_AUTH_USER'] ) && isset( $_SERVER['PHP_AUTH_PW'] ) ) {
 			$headers['Authorization'] = 'Basic ' . base64_encode( wp_unslash( $_SERVER['PHP_AUTH_USER'] ) . ':' . wp_unslash( $_SERVER['PHP_AUTH_PW'] ) );
@@ -2224,9 +2219,6 @@ class WP_Site_Health {
 			),
 			$url
 		);
-
-		/** This filter is documented in wp-includes/class-wp-http-streams.php */
-		$sslverify = apply_filters( 'https_local_ssl_verify', false, $url );
 
 		$r = wp_remote_get( $url, compact( 'cookies', 'headers', 'timeout', 'sslverify' ) );
 
@@ -2319,6 +2311,16 @@ class WP_Site_Health {
 			'actions'     => '',
 			'test'        => 'file_uploads',
 		);
+
+		if ( ! function_exists( 'ini_get' ) ) {
+			$result['status']       = 'critical';
+			$result['description'] .= sprintf(
+				/* translators: %s: ini_get() */
+				__( 'The %s function has been disabled, some media settings are unavailable because of this.' ),
+				'<code>ini_get()</code>'
+			);
+			return $result;
+		}
 
 		if ( empty( ini_get( 'file_uploads' ) ) ) {
 			$result['status']       = 'critical';
@@ -2566,7 +2568,7 @@ class WP_Site_Health {
 		$action_url = apply_filters(
 			'site_status_persistent_object_cache_url',
 			/* translators: Localized Support reference. */
-			__( 'https://developer.wordpress.org/advanced-administration/performance/optimization/#object-caching' )
+			__( 'https://developer.wordpress.org/advanced-administration/performance/optimization/#persistent-object-cache' )
 		);
 
 		$result = array(
@@ -2757,20 +2759,20 @@ class WP_Site_Health {
 	 */
 	public function get_test_search_engine_visibility() {
 		$result = array(
-			'label'       => __( 'Search engine indexing is enabled.' ),
+			'label'       => __( 'Search engine indexing is enabled.', 'default' ),
 			'status'      => 'good',
 			'badge'       => array(
-				'label' => __( 'Privacy' ),
+				'label' => __( 'Privacy', 'default' ),
 				'color' => 'blue',
 			),
 			'description' => sprintf(
 				'<p>%s</p>',
-				__( 'Search engines can crawl and index your site. No action needed.' )
+				__( 'Search engines can crawl and index your site. No action needed.', 'default' )
 			),
 			'actions'     => sprintf(
 				'<p><a href="%1$s">%2$s</a></p>',
 				esc_url( admin_url( 'options-reading.php#blog_public' ) ),
-				__( 'Review your visibility settings' )
+				__( 'Review your visibility settings', 'default' )
 			),
 			'test'        => 'search_engine_visibility',
 		);
@@ -2778,11 +2780,11 @@ class WP_Site_Health {
 		// If indexing is discouraged, flip to “recommended”:
 		if ( ! get_option( 'blog_public' ) ) {
 			$result['status']         = 'recommended';
-			$result['label']          = __( 'Search engines are discouraged from indexing this site.' );
+			$result['label']          = __( 'Search engines are discouraged from indexing this site.', 'default' );
 			$result['badge']['color'] = 'blue';
 			$result['description']    = sprintf(
 				'<p>%s</p>',
-				__( 'Your site is hidden from search engines. Consider enabling indexing if this is a public site.' )
+				__( 'Your site is hidden from search engines. Consider enabling indexing if this is a public site.', 'default' )
 			);
 		}
 
@@ -3277,6 +3279,8 @@ class WP_Site_Health {
 		$headers = array(
 			'Cache-Control' => 'no-cache',
 		);
+		/** This filter is documented in wp-includes/class-wp-http-streams.php */
+		$sslverify = apply_filters( 'https_local_ssl_verify', false );
 
 		// Include Basic auth in loopback requests.
 		if ( isset( $_SERVER['PHP_AUTH_USER'] ) && isset( $_SERVER['PHP_AUTH_PW'] ) ) {
@@ -3284,9 +3288,6 @@ class WP_Site_Health {
 		}
 
 		$url = site_url( 'wp-cron.php' );
-
-		/** This filter is documented in wp-includes/class-wp-http-streams.php */
-		$sslverify = apply_filters( 'https_local_ssl_verify', false, $url );
 
 		/*
 		 * A post request is used for the wp-cron.php loopback test to cause the file
@@ -3610,7 +3611,7 @@ class WP_Site_Health {
 	private function check_for_page_caching() {
 
 		/** This filter is documented in wp-includes/class-wp-http-streams.php */
-		$sslverify = apply_filters( 'https_local_ssl_verify', false, home_url( '/' ) );
+		$sslverify = apply_filters( 'https_local_ssl_verify', false );
 
 		$headers = array();
 
@@ -3823,7 +3824,13 @@ class WP_Site_Health {
 			'users_count'    => $wpdb->users,
 		);
 
-		return array_any( $threshold_map, fn( $table, $threshold ) => $thresholds[ $threshold ] <= $results[ $table ]->rows );
+		foreach ( $threshold_map as $threshold => $table ) {
+			if ( $thresholds[ $threshold ] <= $results[ $table ]->rows ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**

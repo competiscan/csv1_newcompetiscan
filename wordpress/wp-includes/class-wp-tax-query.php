@@ -156,13 +156,14 @@ class WP_Tax_Query {
 				$cleaned_query[]         = $cleaned_clause;
 
 				/*
-				 * Keep a copy of the clause in the flat
+				 * Keep a copy of the clause in the flate
 				 * $queried_terms array, for use in WP_Query.
 				 */
 				if ( ! empty( $cleaned_clause['taxonomy'] ) && 'NOT IN' !== $cleaned_clause['operator'] ) {
 					$taxonomy = $cleaned_clause['taxonomy'];
-
-					$this->queried_terms[ $taxonomy ] ??= array();
+					if ( ! isset( $this->queried_terms[ $taxonomy ] ) ) {
+						$this->queried_terms[ $taxonomy ] = array();
+					}
 
 					/*
 					 * Backward compatibility: Only store the first
@@ -183,7 +184,9 @@ class WP_Tax_Query {
 
 				if ( ! empty( $cleaned_subquery ) ) {
 					// All queries with children must have a relation.
-					$cleaned_subquery['relation'] ??= 'AND';
+					if ( ! isset( $cleaned_subquery['relation'] ) ) {
+						$cleaned_subquery['relation'] = 'AND';
+					}
 
 					$cleaned_query[] = $cleaned_subquery;
 				}

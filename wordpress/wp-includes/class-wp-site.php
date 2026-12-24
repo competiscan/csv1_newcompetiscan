@@ -15,14 +15,12 @@
  *
  * @since 4.5.0
  *
- * @property int              $id
- * @property int              $network_id
- * @property string           $blogname
- * @property string           $siteurl
- * @property int|string|false $post_count
- * @property string           $home
- *
- * @phpstan-property int|decimal-int-string|false $post_count
+ * @property int    $id
+ * @property int    $network_id
+ * @property string $blogname
+ * @property string $siteurl
+ * @property int    $post_count
+ * @property string $home
  */
 #[AllowDynamicProperties]
 final class WP_Site {
@@ -36,7 +34,6 @@ final class WP_Site {
 	 *
 	 * @since 4.5.0
 	 * @var string
-	 * @phpstan-var decimal-int-string
 	 */
 	public $blog_id;
 
@@ -66,7 +63,6 @@ final class WP_Site {
 	 *
 	 * @since 4.5.0
 	 * @var string
-	 * @phpstan-var decimal-int-string
 	 */
 	public $site_id = '0';
 
@@ -93,7 +89,6 @@ final class WP_Site {
 	 *
 	 * @since 4.5.0
 	 * @var string
-	 * @phpstan-var decimal-int-string
 	 */
 	public $public = '1';
 
@@ -104,7 +99,6 @@ final class WP_Site {
 	 *
 	 * @since 4.5.0
 	 * @var string
-	 * @phpstan-var decimal-int-string
 	 */
 	public $archived = '0';
 
@@ -118,7 +112,6 @@ final class WP_Site {
 	 *
 	 * @since 4.5.0
 	 * @var string
-	 * @phpstan-var decimal-int-string
 	 */
 	public $mature = '0';
 
@@ -129,7 +122,6 @@ final class WP_Site {
 	 *
 	 * @since 4.5.0
 	 * @var string
-	 * @phpstan-var decimal-int-string
 	 */
 	public $spam = '0';
 
@@ -140,7 +132,6 @@ final class WP_Site {
 	 *
 	 * @since 4.5.0
 	 * @var string
-	 * @phpstan-var decimal-int-string
 	 */
 	public $deleted = '0';
 
@@ -151,7 +142,6 @@ final class WP_Site {
 	 *
 	 * @since 4.5.0
 	 * @var string
-	 * @phpstan-var decimal-int-string
 	 */
 	public $lang_id = '0';
 
@@ -159,7 +149,6 @@ final class WP_Site {
 	 * Retrieves a site from the database by its ID.
 	 *
 	 * @since 4.5.0
-	 * @since 7.2.0 Cache values that are neither a site object nor the -1 miss sentinel are now treated as a cache miss and replaced.
 	 *
 	 * @global wpdb $wpdb WordPress database abstraction object.
 	 *
@@ -176,20 +165,14 @@ final class WP_Site {
 
 		$_site = wp_cache_get( $site_id, 'sites' );
 
-		// A cached -1 records a previous lookup that found nothing. Any other non-numeric value that is not a site object is treated as a cache miss.
-		if (
-			( ! is_object( $_site ) || ! isset( $_site->blog_id ) )
-			&&
-			! is_numeric( $_site )
-		) {
+		if ( false === $_site ) {
 			$_site = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$wpdb->blogs} WHERE blog_id = %d LIMIT 1", $site_id ) );
 
 			if ( empty( $_site ) || is_wp_error( $_site ) ) {
 				$_site = -1;
 			}
 
-			// Not wp_cache_add(), since an unusable cached value may still be present and must be replaced.
-			wp_cache_set( $site_id, $_site, 'sites' );
+			wp_cache_add( $site_id, $_site, 'sites' );
 		}
 
 		if ( is_numeric( $_site ) ) {
