@@ -105,7 +105,7 @@ class WP_Style_Engine_Processor {
 	 * @since 6.1.0
 	 * @since 6.4.0 The Optimization is no longer the default.
 	 *
-	 * @param array $options {
+	 * @param array $options   {
 	 *     Optional. An array of options. Default empty array.
 	 *
 	 *     @type bool $optimize Whether to optimize the CSS output, e.g. combine rules.
@@ -151,23 +151,9 @@ class WP_Style_Engine_Processor {
 		// Build an array of selectors along with the JSON-ified styles to make comparisons easier.
 		$selectors_json = array();
 		foreach ( $this->css_rules as $rule ) {
-			$declarations        = $rule->get_declarations()->get_declarations();
-			$declaration_options = $rule->get_declarations()->get_declaration_options();
+			$declarations = $rule->get_declarations()->get_declarations();
 			ksort( $declarations );
-			// Declaration options are keyed by property and are part of the rule identity.
-			ksort( $declaration_options );
-			foreach ( $declaration_options as $property => $options ) {
-				if ( is_array( $options ) ) {
-					ksort( $options );
-					$declaration_options[ $property ] = $options;
-				}
-			}
-			$selectors_json[ $rule->get_selector() ] = wp_json_encode(
-				array(
-					'declarations'        => $declarations,
-					'declaration_options' => $declaration_options,
-				)
-			);
+			$selectors_json[ $rule->get_selector() ] = wp_json_encode( $declarations );
 		}
 
 		// Combine selectors that have the same styles.

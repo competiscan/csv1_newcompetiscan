@@ -3,7 +3,6 @@
 namespace DeliciousBrains\WPMDB\Common\Http;
 
 use DeliciousBrains\WPMDB\Common\Properties\Properties;
-use DeliciousBrains\WPMDB\Common\Util\Util;
 
 class WPMDBRestAPIServer {
 
@@ -19,9 +18,10 @@ class WPMDBRestAPIServer {
 	}
 
 	public function permission_callback() {
-		$cap = Util::get_ajax_cap();
+		$cap = is_multisite() ? 'manage_network_options' : 'export';
+		$cap = apply_filters( 'wpmdb_ajax_cap', $cap );
 
-		// Restrict endpoint to users who have the required capability.
+		// Restrict endpoint to only users who have the edit_posts capability.
 		if ( ! current_user_can( $cap ) ) {
 			return new \WP_Error( 'rest_forbidden', esc_html__( 'Only authenticated users can access endpoint.', 'wp-migrate-db' ), [ 'status' => 401 ] );
 		}

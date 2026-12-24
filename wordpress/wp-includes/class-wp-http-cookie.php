@@ -26,7 +26,7 @@ class WP_Http_Cookie {
 	 *
 	 * @since 2.8.0
 	 *
-	 * @var string|null
+	 * @var string
 	 */
 	public $name;
 
@@ -35,18 +35,16 @@ class WP_Http_Cookie {
 	 *
 	 * @since 2.8.0
 	 *
-	 * @var string|null
+	 * @var string
 	 */
 	public $value;
 
 	/**
-	 * When the cookie expires, as a Unix timestamp.
-	 *
-	 * False if the expiration date could not be parsed, or null if not provided.
+	 * When the cookie expires. Unix timestamp or formatted date.
 	 *
 	 * @since 2.8.0
 	 *
-	 * @var int|false|null
+	 * @var string|int|null
 	 */
 	public $expires;
 
@@ -64,7 +62,7 @@ class WP_Http_Cookie {
 	 *
 	 * @since 2.8.0
 	 *
-	 * @var string|null
+	 * @var string
 	 */
 	public $domain;
 
@@ -73,18 +71,16 @@ class WP_Http_Cookie {
 	 *
 	 * @since 2.8.0
 	 *
-	 * @var int|string|null
+	 * @var int|string
 	 */
 	public $port;
 
 	/**
-	 * Host-only flag.
-	 *
-	 * Null if not provided.
+	 * host-only flag.
 	 *
 	 * @since 5.2.0
 	 *
-	 * @var bool|null
+	 * @var bool
 	 */
 	public $host_only;
 
@@ -103,10 +99,10 @@ class WP_Http_Cookie {
 	 *     @type string          $name      Cookie name.
 	 *     @type mixed           $value     Value. Should NOT already be urlencoded.
 	 *     @type string|int|null $expires   Optional. Unix timestamp or formatted date. Default null.
-	 *     @type string|null     $path      Optional. Path. Default '/'.
-	 *     @type string|null     $domain    Optional. Domain. Default host of parsed $requested_url.
-	 *     @type int|string|null $port      Optional. Port or comma-separated list of ports. Default null.
-	 *     @type bool|null       $host_only Optional. Host-only storage flag. Default null.
+	 *     @type string          $path      Optional. Path. Default '/'.
+	 *     @type string          $domain    Optional. Domain. Default host of parsed $requested_url.
+	 *     @type int|string      $port      Optional. Port or comma-separated list of ports. Default null.
+	 *     @type bool            $host_only Optional. host-only storage flag. Default true.
 	 * }
 	 * @param string       $requested_url The URL which the cookie was set on, used for default $domain
 	 *                                    and $port values.
@@ -193,13 +189,13 @@ class WP_Http_Cookie {
 		}
 
 		// Get details on the URL we're thinking about sending to.
-		$url           = parse_url( $url );
-		$url['port'] ??= ( 'https' === $url['scheme'] ? 443 : 80 );
-		$url['path'] ??= '/';
+		$url         = parse_url( $url );
+		$url['port'] = $url['port'] ?? ( 'https' === $url['scheme'] ? 443 : 80 );
+		$url['path'] = $url['path'] ?? '/';
 
 		// Values to use for comparison against the URL.
-		$path   = $this->path;
-		$port   = $this->port;
+		$path   = $this->path ?? '/';
+		$port   = $this->port ?? null;
 		$domain = isset( $this->domain ) ? strtolower( $this->domain ) : strtolower( $url['host'] );
 		if ( false === stripos( $domain, '.' ) ) {
 			$domain .= '.local';
@@ -266,9 +262,9 @@ class WP_Http_Cookie {
 	 * @return array {
 	 *     List of attributes.
 	 *
-	 *     @type int|false|null $expires When the cookie expires, as a Unix timestamp.
-	 *     @type string         $path    Cookie URL path.
-	 *     @type string|null    $domain  Cookie domain.
+	 *     @type string|int|null $expires When the cookie expires. Unix timestamp or formatted date.
+	 *     @type string          $path    Cookie URL path.
+	 *     @type string          $domain  Cookie domain.
 	 * }
 	 */
 	public function get_attributes() {

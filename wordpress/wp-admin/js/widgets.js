@@ -11,14 +11,14 @@ window.wpWidgets = {
 	/**
 	 * A closed Sidebar that gets a Widget dragged over it.
 	 *
-	 * @member {jQuery|null}
+	 * @var {element|null}
 	 */
 	hoveredSidebar: null,
 
 	/**
 	 * Lookup of which widgets have had change events triggered.
 	 *
-	 * @member {Object}
+	 * @var {object}
 	 */
 	dirtyWidgets: {},
 
@@ -751,8 +751,8 @@ $( function(){ wpWidgets.init(); } );
  * @since 4.9.0
  * @deprecated 5.5.0
  *
- * @type {Object}
- */
+ * @type {object}
+*/
 wpWidgets.l10n = wpWidgets.l10n || {
 	save: '',
 	saved: '',

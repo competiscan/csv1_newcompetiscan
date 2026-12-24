@@ -37,7 +37,6 @@
 	},
 	"supports": {
 		"anchor": true,
-		"align": [ "wide", "full" ],
 		"html": false,
 		"__experimentalBorder": {
 			"color": true,
@@ -58,15 +57,6 @@
 				"fontSize": true
 			}
 		},
-		"background": {
-			"backgroundImage": true,
-			"backgroundSize": true,
-			"gradient": true,
-			"__experimentalDefaultControls": {
-				"backgroundImage": true,
-				"gradient": true
-			}
-		},
 		"color": {
 			"gradients": true,
 			"link": true,
@@ -74,10 +64,6 @@
 				"background": true,
 				"text": true
 			}
-		},
-		"dimensions": {
-			"minHeight": true,
-			"minWidth": true
 		},
 		"spacing": {
 			"margin": true,
@@ -87,7 +73,6 @@
 				"padding": false
 			}
 		},
-		"shadow": true,
 		"__unstablePasteTextInline": true,
 		"__experimentalOnMerge": true,
 		"__experimentalSlashInserter": true,
@@ -97,9 +82,7 @@
 		"listView": true
 	},
 	"selectors": {
-		"border": ".wp-block-list:not(.wp-block-list .wp-block-list)",
-		"dimensions": ".wp-block-list:not(.wp-block-list .wp-block-list)",
-		"shadow": ".wp-block-list:not(.wp-block-list .wp-block-list)"
+		"border": ".wp-block-list:not(.wp-block-list .wp-block-list)"
 	},
 	"editorStyle": "wp-block-list-editor",
 	"style": "wp-block-list"

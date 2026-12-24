@@ -238,7 +238,7 @@ class WP_Locale_Switcher {
 	 *
 	 * @since 4.7.0
 	 *
-	 * @global MO[] $l10n An array of all currently loaded text domains, keyed by text domain.
+	 * @global Mo[] $l10n An array of all currently loaded text domains.
 	 *
 	 * @param string $locale The locale to load translations for.
 	 */

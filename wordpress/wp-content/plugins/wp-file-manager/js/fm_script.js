@@ -11,8 +11,7 @@ jQuery(document).ready(function () {
 			url: ajaxurl,
 			data: {
 				action: "mk_fm_close_fm_help",
-				what_to_do: what_to_do,
-				_wpnonce: fmscript.closeHelpNonce
+				what_to_do: what_to_do
 			},
 			success: function (response) {
 				jQuery('.wfmrs').slideUp('slow');

@@ -201,8 +201,8 @@ abstract class WP_Image_Editor {
 	 *
 	 * @since 3.5.0
 	 *
-	 * @param int|null $width  Image width.
-	 * @param int|null $height Image height.
+	 * @param int $width
+	 * @param int $height
 	 * @return true
 	 */
 	protected function update_size( $width = null, $height = null ) {
@@ -259,7 +259,7 @@ abstract class WP_Image_Editor {
 			 *
 			 * @param int    $quality   Quality level between 1 (low) and 100 (high).
 			 * @param string $mime_type Image mime type.
-			 * @param array  $size {
+			 * @param array $size {
 			 *     Dimensions of the image.
 			 *
 			 *     @type int $width  The image width.
@@ -559,7 +559,6 @@ abstract class WP_Image_Editor {
 	 * Either calls editor's save function or handles file as a stream.
 	 *
 	 * @since 3.5.0
-	 * @since 7.2.0 Returns false when the image cannot be fully written to a stream.
 	 *
 	 * @param string   $filename
 	 * @param callable $callback
@@ -580,17 +579,15 @@ abstract class WP_Image_Editor {
 		if ( $result && $stream ) {
 			$contents = ob_get_contents();
 
-			/*
-			 * file_put_contents() returns false if the stream cannot be opened, or if fewer
-			 * bytes are written than the image contains.
-			 *
-			 * As of PHP 8.6, false is also returned when flushing or closing the stream fails.
-			 * For stream wrappers that only send data on flush or close, such a failure means
-			 * the image was never saved.
-			 */
-			if ( false === file_put_contents( $filename, $contents ) ) {
-				$result = false;
+			$fp = fopen( $filename, 'w' );
+
+			if ( ! $fp ) {
+				ob_end_clean();
+				return false;
 			}
+
+			fwrite( $fp, $contents );
+			fclose( $fp );
 		}
 
 		if ( $stream ) {

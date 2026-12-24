@@ -370,47 +370,38 @@ if ( ! class_exists( 'acf_revisions' ) ) :
 
 
 		/**
-		 * Modifies the $post_id to load preview values from the current user's autosave.
+		 * This function will modify the $post_id and allow loading values from a revision
 		 *
-		 * Other users' autosaves and older revisions are never used, so the preview shows either
-		 * the current user's unsaved changes or the post's saved values.
+		 * @type    function
+		 * @date    6/3/17
+		 * @since   5.5.10
 		 *
-		 * @since 5.5.10
-		 *
-		 * @param mixed $post_id  The post ID after being processed by acf_get_valid_post_id().
-		 * @param mixed $_post_id The post ID before being processed by acf_get_valid_post_id().
-		 * @return mixed
+		 * @param   $post_id (int)
+		 * @param   $_post_id (int)
+		 * @return  $post_id (int)
 		 */
-		public function acf_validate_post_id( $post_id, $_post_id ) {
-			global $wp_query;
+		function acf_validate_post_id( $post_id, $_post_id ) {
 
-			// Bail early if not a preview request. is_preview() alone is also true when an editor views a draft
-			// directly (?p=123), so require core's preview flag too. The $wp_query check avoids is_preview()'s
-			// notice before the main query is set. Access control is the edit_post check below.
-			// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-			if ( ! isset( $_GET['preview'] ) || ! isset( $wp_query ) || ! is_preview() ) {
+			// phpcs:disable WordPress.Security.NonceVerification.Recommended
+			// bail early if no preview in URL
+			if ( ! isset( $_GET['preview'] ) ) {
 				return $post_id;
 			}
 
-			// Bail early if $post_id is not numeric.
+			// bail early if $post_id is not numeric
 			if ( ! is_numeric( $post_id ) ) {
 				return $post_id;
 			}
 
-			// Bail early if current user cannot edit this post.
-			if ( ! current_user_can( 'edit_post', (int) $post_id ) ) {
-				return $post_id;
-			}
-
-			// The autosave depends on the current user, so cache per user.
-			$k          = $post_id . ':' . get_current_user_id();
+			// vars
+			$k          = $post_id;
 			$preview_id = 0;
 
+			// check cache
 			if ( isset( $this->cache[ $k ] ) ) {
 				return $this->cache[ $k ];
 			}
 
-			// phpcs:disable WordPress.Security.NonceVerification.Recommended
 			// validate
 			if ( isset( $_GET['preview_id'] ) ) {
 				$preview_id = (int) $_GET['preview_id'];
@@ -421,80 +412,24 @@ if ( ! class_exists( 'acf_revisions' ) ) :
 			}
 			// phpcs:enable WordPress.Security.NonceVerification.Recommended
 
-			// Bail early if $preview_id does not match $post_id.
+			// bail early id $preview_id does not match $post_id
 			if ( $preview_id != $post_id ) {
 				return $post_id;
 			}
 
-			$autosave = $this->get_preview_autosave( (int) $post_id );
+			// attempt find revision
+			$revision = acf_get_post_latest_revision( $post_id );
 
-			if ( $autosave ) {
-				$post_id = (int) $autosave->ID;
+			// save
+			if ( $revision && $revision->post_parent == $post_id ) {
+				$post_id = (int) $revision->ID;
 			}
 
+			// set cache
 			$this->cache[ $k ] = $post_id;
 
+			// return
 			return $post_id;
-		}
-
-		/**
-		 * Returns the current user's autosave of a post if its ACF values should be previewed.
-		 *
-		 * Block editor autosaves without the datastore don't contain ACF values, and an autosave
-		 * older than the post's last save has been superseded, so the post is used instead.
-		 *
-		 * @since 6.8.13
-		 *
-		 * @param integer $post_id The post ID.
-		 * @return WP_Post|false
-		 */
-		private function get_preview_autosave( $post_id ) {
-			$user_id = get_current_user_id();
-
-			// wp_get_post_autosave() returns any user's autosave for user 0.
-			if ( ! $user_id ) {
-				return false;
-			}
-
-			$post     = get_post( $post_id );
-			$autosave = wp_get_post_autosave( $post_id, $user_id );
-
-			if ( ! $post || ! $autosave ) {
-				return false;
-			}
-
-			// Compare the GMT strings directly. mysql2date() parses them in the site's timezone, which can
-			// reverse their order around a daylight saving change.
-			if ( $autosave->post_modified_gmt < $post->post_modified_gmt ) {
-				return false;
-			}
-
-			if ( ! $this->has_acf_values( $autosave->ID ) ) {
-				return false;
-			}
-
-			return $autosave;
-		}
-
-		/**
-		 * Returns whether a post has ACF values.
-		 *
-		 * acf_get_meta() returns any meta with an underscore-prefixed companion, so only count values
-		 * whose companion is a field key. Otherwise another plugin's revisioned meta would count.
-		 *
-		 * @since 6.8.13
-		 *
-		 * @param integer $post_id The post ID.
-		 * @return boolean
-		 */
-		private function has_acf_values( $post_id ) {
-			foreach ( acf_get_meta( $post_id ) as $key => $value ) {
-				if ( '_' === substr( (string) $key, 0, 1 ) && acf_is_field_key( $value ) ) {
-					return true;
-				}
-			}
-
-			return false;
 		}
 	}
 

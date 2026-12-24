@@ -14,8 +14,7 @@
 		"templateSlug",
 		"previewPostType",
 		"enhancedPagination",
-		"postType",
-		"postId"
+		"postType"
 	],
 	"supports": {
 		"anchor": true,
@@ -23,20 +22,9 @@
 		"html": false,
 		"align": [ "wide", "full" ],
 		"layout": true,
-		"background": {
-			"backgroundImage": true,
-			"backgroundSize": true,
-			"gradient": true,
-			"__experimentalDefaultControls": {
-				"backgroundImage": true,
-				"gradient": true
-			}
-		},
 		"color": {
 			"gradients": true,
 			"link": true,
-			"heading": true,
-			"button": true,
 			"__experimentalDefaultControls": {
 				"background": true,
 				"text": true
@@ -67,10 +55,6 @@
 				"margin": false
 			}
 		},
-		"dimensions": {
-			"minHeight": true,
-			"minWidth": true
-		},
 		"interactivity": {
 			"clientNavigation": true
 		},
@@ -79,8 +63,7 @@
 			"color": true,
 			"width": true,
 			"style": true
-		},
-		"shadow": true
+		}
 	},
 	"style": "wp-block-post-template",
 	"editorStyle": "wp-block-post-template-editor"

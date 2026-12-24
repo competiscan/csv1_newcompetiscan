@@ -24,20 +24,6 @@ function _wp_translate_postdata( $update = false, $post_data = null ) {
 		$post_data = &$_POST;
 	}
 
-	/*
-	 * A raw `ID` on the create path (no `post_ID`) is an attempt to overwrite an
-	 * existing post while bypassing the per-post capability checks below, which only
-	 * run on the update path. Reject it outright: legitimate post creation never
-	 * carries an `ID`.
-	 */
-	if ( ! $update && ! empty( $post_data['ID'] ) ) {
-		if ( 'page' === $post_data['post_type'] ) {
-			return new WP_Error( 'edit_others_pages', __( 'Sorry, you are not allowed to edit pages as this user.' ) );
-		} else {
-			return new WP_Error( 'edit_others_posts', __( 'Sorry, you are not allowed to edit posts as this user.' ) );
-		}
-	}
-
 	if ( $update ) {
 		$post_data['ID'] = (int) $post_data['post_ID'];
 	}
@@ -996,15 +982,15 @@ function wp_write_post() {
  *
  * @since 2.0.0
  *
- * @return int Post ID on success. Dies on failure.
+ * @return int|void Post ID on success, void on failure.
  */
 function write_post() {
 	$result = wp_write_post();
 	if ( is_wp_error( $result ) ) {
 		wp_die( $result->get_error_message() );
+	} else {
+		return $result;
 	}
-
-	return $result;
 }
 
 //
@@ -1163,7 +1149,7 @@ function update_meta( $meta_id, $meta_key, $meta_value ) {
  * @access private
  *
  * @param int|WP_Post $post Post ID or post object.
- * @return void|int Void if nothing fixed. 0 on update failure. The post ID on update success.
+ * @return void|int|WP_Error Void if nothing fixed. 0 or WP_Error on update failure. The post ID on update success.
  */
 function _fix_attachment_links( $post ) {
 	$post    = get_post( $post, ARRAY_A );
@@ -1407,25 +1393,10 @@ function wp_edit_attachments_query_vars( $q = false ) {
  * @param array|false $q Optional. Array of query variables to use to build the query.
  *                       Defaults to the `$_GET` superglobal.
  * @return array {
- *     Array containing the post mime types and the available post mime types, in that order.
+ *     Array containing the post mime types and available post mime types.
  *
- *     @type array<string, array{0: string, 1: string, 2: array}> $0 Post mime types. See get_post_mime_types().
- *     @type string[]                                             $1 Available post mime types.
- * }
- *
- * @phpstan-return array{
- *     0: array<string, array{
- *         0: string,
- *         1: string,
- *         2: array{
- *             singular: literal-string,
- *             plural: literal-string,
- *             context: literal-string|null,
- *             domain: literal-string|null,
- *             ...
- *         },
- *     }>,
- *     1: string[],
+ *     @type array[]  $post_mime_types       Post mime types.
+ *     @type string[] $avail_post_mime_types Available post mime types.
  * }
  */
 function wp_edit_attachments_query( $q = false ) {
@@ -2009,8 +1980,13 @@ function wp_create_post_autosave( $post_data ) {
 		$post = get_post( $post_id );
 
 		// If the new autosave has the same content as the post, delete the autosave.
-		$fields                = array_intersect( array_keys( $new_autosave ), array_keys( _wp_post_revision_fields( $post ) ) );
-		$autosave_is_different = array_any( $fields, fn( $field ) => normalize_whitespace( $new_autosave[ $field ] ) !== normalize_whitespace( $post->$field ) );
+		$autosave_is_different = false;
+		foreach ( array_intersect( array_keys( $new_autosave ), array_keys( _wp_post_revision_fields( $post ) ) ) as $field ) {
+			if ( normalize_whitespace( $new_autosave[ $field ] ) !== normalize_whitespace( $post->$field ) ) {
+				$autosave_is_different = true;
+				break;
+			}
+		}
 
 		if ( ! $autosave_is_different ) {
 			wp_delete_post_revision( $old_autosave->ID );
@@ -2212,7 +2188,6 @@ function wp_autosave( $post_data ) {
  * @since 2.7.0
  *
  * @param int $post_id Optional. Post ID.
- * @return never
  */
 function redirect_post( $post_id = 0 ) {
 	if ( isset( $_POST['save'] ) || isset( $_POST['publish'] ) ) {
@@ -2364,7 +2339,9 @@ function get_block_editor_server_block_settings() {
 				continue;
 			}
 
-			$blocks[ $block_name ] ??= array();
+			if ( ! isset( $blocks[ $block_name ] ) ) {
+				$blocks[ $block_name ] = array();
+			}
 
 			$blocks[ $block_name ][ $key ] = $block_type->{ $field };
 		}
@@ -2634,7 +2611,7 @@ function the_block_editor_meta_box_post_form_hidden_fields( $post ) {
  * @since 5.9.0
  * @access private
  *
- * @param bool   $value     Whether the CPT supports block editor or not.
+ * @param bool   $value Whether the CPT supports block editor or not.
  * @param string $post_type Post type.
  * @return bool Whether the block editor should be disabled or not.
  */

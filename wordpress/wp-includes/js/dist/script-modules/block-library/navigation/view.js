@@ -50,11 +50,6 @@ var { state, actions } = store(
       get menuOpenedBy() {
         const ctx = getContext();
         return ctx.type === "overlay" ? ctx.overlayOpenedBy : ctx.submenuOpenedBy;
-      },
-      get isSubmenuOpen() {
-        const ctx = getContext();
-        const isDefaultOverlayOpen = !ctx.hasCustomOverlay && Object.values(ctx.overlayOpenedBy || {}).filter(Boolean).length > 0;
-        return isDefaultOverlayOpen || state.isMenuOpen;
       }
     },
     actions: {
@@ -62,8 +57,9 @@ var { state, actions } = store(
         if (event?.pointerType === "touch") {
           return;
         }
-        const { type } = getContext();
-        if (type === "submenu") {
+        const { type, overlayOpenedBy } = getContext();
+        if (type === "submenu" && // Only open on hover if the overlay is closed.
+        Object.values(overlayOpenedBy || {}).filter(Boolean).length === 0) {
           actions.openMenu("hover");
         }
       },
@@ -71,8 +67,9 @@ var { state, actions } = store(
         if (event?.pointerType === "touch") {
           return;
         }
-        const { type } = getContext();
-        if (type === "submenu") {
+        const { type, overlayOpenedBy } = getContext();
+        if (type === "submenu" && // Only close on hover if the overlay is closed.
+        Object.values(overlayOpenedBy || {}).filter(Boolean).length === 0) {
           actions.closeMenu("hover");
         }
       },

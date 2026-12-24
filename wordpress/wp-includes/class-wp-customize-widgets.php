@@ -189,8 +189,6 @@ final class WP_Customize_Widgets {
 				return $type;
 			}
 		}
-
-		return null;
 	}
 
 	/**
@@ -777,7 +775,9 @@ final class WP_Customize_Widgets {
 
 		if ( 1 === $registered_sidebar_count ) {
 			$no_areas_shown_message = html_entity_decode(
-				__( 'Your theme has 1 widget area, but this particular page does not display it.' ),
+				sprintf(
+					__( 'Your theme has 1 widget area, but this particular page does not display it.' )
+				),
 				ENT_QUOTES,
 				get_bloginfo( 'charset' )
 			);
@@ -1082,7 +1082,9 @@ final class WP_Customize_Widgets {
 			$sidebar = is_active_widget( $widget['callback'], $widget['id'], false, false );
 			$done[]  = $widget['callback'];
 
-			$widget['params'][0] ??= array();
+			if ( ! isset( $widget['params'][0] ) ) {
+				$widget['params'][0] = array();
+			}
 
 			$available_widget = $widget;
 			unset( $available_widget['callback'] ); // Not serializable to JSON.
@@ -1697,8 +1699,6 @@ final class WP_Customize_Widgets {
 	 * @since 3.9.0
 	 *
 	 * @see wp_ajax_save_widget()
-	 *
-	 * @return never
 	 */
 	public function wp_ajax_update_widget() {
 
@@ -1885,8 +1885,11 @@ final class WP_Customize_Widgets {
 	 */
 	public function filter_wp_kses_allowed_data_attributes( $allowed_html ) {
 		foreach ( array_keys( $this->before_widget_tags_seen ) as $tag_name ) {
+			if ( ! isset( $allowed_html[ $tag_name ] ) ) {
+				$allowed_html[ $tag_name ] = array();
+			}
 			$allowed_html[ $tag_name ] = array_merge(
-				$allowed_html[ $tag_name ] ?? array(),
+				$allowed_html[ $tag_name ],
 				array_fill_keys(
 					array(
 						'data-customize-partial-id',

@@ -1,9 +1,5 @@
 /**
- * @output wp-includes/js/heartbeat.js
- */
-
-/**
- * Handles the Heartbeat API.
+ * Heartbeat API
  *
  * Heartbeat is a simple server polling API that sends XHR requests to
  * the server every 15 - 60 seconds and triggers events (or callbacks) upon
@@ -28,10 +24,9 @@
  * - heartbeat-nonces-expired
  *
  * @since 3.6.0
- * @param {JQueryStatic} $         The jQuery object.
- * @param {Window}       window    The global window object.
- * @param {undefined}    undefined The undefined value.
+ * @output wp-includes/js/heartbeat.js
  */
+
 ( function( $, window, undefined ) {
 
 	/**
@@ -40,7 +35,7 @@
 	 * @since 3.6.0
 	 *
 	 * @return {Object} An instance of the Heartbeat class.
-	 * @class
+	 * @constructor
 	 */
 	var Heartbeat = function() {
 		var $document = $(document),
@@ -244,8 +239,8 @@
 				/**
 				 * Handles pageshow event, specifically when page navigation is restored from back/forward cache.
 				 *
-				 * @param {JQuery.Event}        event               The jQuery event object.
-				 * @param {PageTransitionEvent} event.originalEvent The original PageTransitionEvent object.
+				 * @param {jQuery.Event} event
+				 * @param {PageTransitionEvent} event.originalEvent
 				 */
 				function ( event ) {
 					if ( event.originalEvent.persisted ) {
@@ -286,7 +281,6 @@
 		 * @since 3.6.0
 		 * @access private
 		 *
-		 * @param {HTMLIFrameElement} frame The iframe element to check.
 		 * @return {boolean} Returns whether or not the iframe is from the same origin.
 		 */
 		function isLocalFrame( frame ) {
@@ -790,17 +784,12 @@
 		/**
 		 * Enqueues data to send with the next XHR.
 		 *
-		 * As the data is sent asynchronously, this function doesn't return the XHR
+		 * As the data is send asynchronously, this function doesn't return the XHR
 		 * response. To see the response, use the custom jQuery event 'heartbeat-tick'
-		 * on the document.
-		 *
-		 * @example
-		 * ```javascript
+		 * on the document, example:
 		 *		$(document).on( 'heartbeat-tick.myname', function( event, data, textStatus, jqXHR ) {
 		 *			// code
 		 *		});
-		 * ```
-		 *
 		 * If the same 'handle' is used more than once, the data is not overwritten when
 		 * the third argument is 'true'. Use `wp.heartbeat.isQueued('handle')` to see if
 		 * any data is already queued for that handle.
@@ -835,7 +824,7 @@
 		 *
 		 * @param {string} handle The handle for the data.
 		 *
-		 * @return {void|boolean} True if the data is queued with this handle.
+		 * @return {boolean} True if the data is queued with this handle.
 		 */
 		function isQueued( handle ) {
 			if ( handle ) {

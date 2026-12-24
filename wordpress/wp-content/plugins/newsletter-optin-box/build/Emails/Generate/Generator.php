@@ -166,14 +166,8 @@ class Generator {
 		// Ensure that shortcodes are not wrapped in paragraphs.
 		$content = shortcode_unautop( $content );
 
-		// Render item lists while the email-only shortcode flag is active.
-		$content = self::handle_item_lists_shortcode( $content );
-
 		// Execute shortcodes.
-		$content = self::render_shortcodes( $content );
-
-		// Remove embeds before the HTML-to-text parser can absorb their siblings.
-		$content = $this->remove_script_tags( $content );
+		$content = do_shortcode( $content );
 
 		// Balance tags.
 		$content = force_balance_tags( $content );
@@ -335,66 +329,76 @@ class Generator {
 			return $content;
 		}
 
-		// Explicit priorities preserve hook positions while allowing processors between steps.
+		// Apply processors via filters to allow other plugins to filter/override specific processing steps if needed.
 		$processors = array(
 
 			// Inject preheader.
-			10  => array( $this, 'inject_preheader' ),
+			array( $this, 'inject_preheader' ),
 
 			// Ensure that shortcodes are not wrapped in paragraphs.
-			20  => 'shortcode_unautop',
+			'shortcode_unautop',
 
 			// Process list items.
-			30  => __CLASS__ . '::handle_item_lists_shortcode',
+			__CLASS__ . '::handle_item_lists_shortcode',
 
 			// Do merge tags.
-			40  => 'noptin_parse_email_content_tags',
+			'noptin_parse_email_content_tags',
 
 			// Execute shortcodes.
-			50  => __CLASS__ . '::render_shortcodes',
+			'do_shortcode',
 
-			// Remove scripts and unsupported embeds before any DOM parsing.
-			55  => array( $this, 'remove_script_tags' ),
+			// Make links clickable.
+			'make_clickable',
 
 			// Add class to clickable links.
-			70  => array( $this, 'add_class_to_clickable_links' ),
+			array( $this, 'add_class_to_clickable_links' ),
 
 			// Track opens.
-			80  => array( $this, 'inject_tracking_pixel' ),
+			array( $this, 'inject_tracking_pixel' ),
 
 			// Balance tags.
-			90  => 'force_balance_tags',
+			'force_balance_tags',
 
 			// Remove double http://.
-			100 => array( $this, 'fix_links_with_double_http' ),
+			array( $this, 'fix_links_with_double_http' ),
 
 			// Backup hrefs.
-			110 => array( $this, 'backup_hrefs' ),
+			array( $this, 'backup_hrefs' ),
 
 			// Inline CSS styles.
-			120 => array( $this, 'inline_styles' ),
+			array( $this, 'inline_styles' ),
+
+			// Remove script tags.
+			array( $this, 'remove_script_tags' ),
 
 			// Remove unused classes and ids.
-			140 => array( $this, 'clean_html' ),
+			array( $this, 'clean_html' ),
 
 			// Clean <style> tags.
-			150 => array( $this, 'clean_style_tags' ),
+			array( $this, 'clean_style_tags' ),
 
 			// Restore hrefs.
-			160 => array( $this, 'restore_hrefs' ),
+			array( $this, 'restore_hrefs' ),
 
 			// Add UTM parameters.
-			170 => array( $this, 'add_utm_parameters' ),
+			array( $this, 'add_utm_parameters' ),
 
 			// Make links trackable.
-			180 => array( $this, 'make_links_trackable' ),
+			array( $this, 'make_links_trackable' ),
 		);
 
 		foreach ( $processors as $priority => $processor ) {
+			// Not removed from the above array for backwards
+			// compatibility.
+			if ( 'make_clickable' === $processor ) {
+				continue;
+			}
+
 			add_filter(
 				'noptin_post_process_email_content',
 				$processor,
-				$priority
+				// 10, 20, etc. to allow other plugins to hook in between processors if needed.
+				( $priority + 1 ) * 10
 			);
 		}
 
@@ -405,7 +409,7 @@ class Generator {
 			remove_filter(
 				'noptin_post_process_email_content',
 				$processor,
-				$priority
+				( $priority + 1 ) * 10
 			);
 		}
 
@@ -413,24 +417,7 @@ class Generator {
 	}
 
 	/**
-	 * Render email shortcodes without executing podcast players.
-	 *
-	 * @param string $content Email or post content being included in an email.
-	 * @return string
-	 */
-	public static function render_shortcodes( $content ) {
-		$content = preg_replace_callback(
-			'/' . get_shortcode_regex( array( 'powerpress' ) ) . '/s',
-			static function () {
-				return '';
-			},
-			$content
-		);
-		return do_shortcode( $content );
-	}
-
-	/**
-	 * Processing step: Remove scripts and unsupported email embeds.
+	 * Processing step: Remove script tags.
 	 *
 	 * @param string $content
 	 * @return string
@@ -439,12 +426,6 @@ class Generator {
 		return preg_replace( '/<(script|svg|iframe|meta|object|embed|applet|link)[^>]*?>.*?<\/\1>/is', '', $content );
 	}
 
-	/**
-	 * Expand item lists while retaining literal protection for subsequent email parsing.
-	 *
-	 * @param string $content Email template.
-	 * @return string Intermediate email markup.
-	 */
 	public static function handle_item_lists_shortcode( $content ) {
 		global $shortcode_tags;
 
@@ -452,10 +433,10 @@ class Generator {
 			return $content;
 		}
 
-		// Save original shortcodes.
+		// Save original shortcodes
 		$original_shortcodes = $shortcode_tags;
 
-		// Remove all shortcodes.
+		// Remove all shortcodes
 		$shortcode_tags = array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
 
 		// Process shortcodes that begin with noptin_ and end with _list.
@@ -465,20 +446,11 @@ class Generator {
 			}
 		}
 
-		// A distinct callback keeps nested list rendering from clearing the outer flag.
-		$allow_item_lists = static function () {
-			return true;
-		};
-		add_filter( 'noptin_render_email_item_lists', $allow_item_lists );
+		// Process your content
+		$content = do_shortcode( $content );
 
-		try {
-			$content = do_shortcode( $content );
-		} finally {
-			remove_filter( 'noptin_render_email_item_lists', $allow_item_lists );
-
-			// Restore original shortcodes
-			$shortcode_tags = $original_shortcodes; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
-		}
+		// Restore original shortcodes
+		$shortcode_tags = $original_shortcodes; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
 
 		return $content;
 	}
@@ -556,8 +528,8 @@ class Generator {
 		foreach ( $elements as $element ) {
 			/** @var \DOMElement $element */
 
-			// Snapshot attributes so removing one cannot skip the next attribute.
-			foreach ( iterator_to_array( $element->attributes ?? array() ) as $attribute ) {
+			// Escape attributes.
+			foreach ( $element->attributes ?? array() as $attribute ) {
 				$attr_name  = strtolower( $attribute->name );
 				$attr_value = $attribute->value;
 
@@ -993,7 +965,7 @@ class Generator {
 		$url = str_replace( '&amp;', '&', $matches[2] );
 
 		// Skip non-http(s) URLs and action page URLs.
-		if ( ! preg_match( '/^https?:\/\//i', $url ) || noptin_is_action_url( $url ) ) {
+		if ( ! preg_match( '/^https?:\/\//i', $url ) || false !== strpos( $url, 'noptin_ns' ) ) {
 			return $matches[0];
 		}
 
@@ -1115,11 +1087,10 @@ class Generator {
 	public function make_links_trackable_callback( $matches ) {
 
 		// Prepare base tracking url && args.
-		$url = \Hizzle\Noptin\Core\Dynamic_Content_Tags::restore_literals( $matches[2] );
-		$url = str_replace( '&amp;', '&', $url );
+		$url = str_replace( '&amp;', '&', $matches[2] );
 
 		// Skip action page URLs.
-		if ( ! noptin_is_action_url( $url ) ) {
+		if ( false === strpos( $url, 'noptin_ns' ) ) {
 			$args = array_merge(
 				$this->recipient,
 				array( 'to' => $url )
@@ -1211,24 +1182,14 @@ class Generator {
 
 		// Only track if it is permitted.
 		if ( $this->can_track() ) {
-			$tracker = $this->get_tracker();
-			$count   = 0;
-			$tracked = preg_replace_callback(
-				'/<\/body[^>]*>/i',
-				function ( $matches ) use ( $tracker ) {
-					return $tracker . $matches[0];
+			return preg_replace_callback(
+				'/<\/body[^>]*>/',
+				function ( $matches ) {
+					return $this->get_tracker() . $matches[0];
 				},
 				$content,
-				1,
-				$count
+				1
 			);
-
-			// Raw HTML can be a fragment without a closing body tag.
-			if ( 0 === $count || null === $tracked ) {
-				return $content . $tracker;
-			}
-
-			return $tracked;
 		}
 
 		return $content;

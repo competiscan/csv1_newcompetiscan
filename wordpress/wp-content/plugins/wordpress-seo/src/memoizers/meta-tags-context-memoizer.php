@@ -132,10 +132,7 @@ class Meta_Tags_Context_Memoizer {
 	 * @return Meta_Tags_Context The meta tags context.
 	 */
 	public function get( Indexable $indexable, $page_type ) {
-		// An unsaved indexable has a null id; normalise it to a stable integer cache key.
-		$cache_key = (int) $indexable->id;
-
-		if ( ! isset( $this->cache[ $cache_key ] ) ) {
+		if ( ! isset( $this->cache[ $indexable->id ] ) ) {
 			$blocks = [];
 			$post   = null;
 			if ( $indexable->object_type === 'post' ) {
@@ -154,10 +151,10 @@ class Meta_Tags_Context_Memoizer {
 
 			$context->presentation = $this->presentation_memoizer->get( $indexable, $context, $page_type );
 
-			$this->cache[ $cache_key ] = $context;
+			$this->cache[ $indexable->id ] = $context;
 		}
 
-		return $this->cache[ $cache_key ];
+		return $this->cache[ $indexable->id ];
 	}
 
 	/**
@@ -169,9 +166,8 @@ class Meta_Tags_Context_Memoizer {
 	 */
 	public function clear( $indexable = null ) {
 		if ( $indexable instanceof Indexable ) {
-			$cache_key = (int) $indexable->id;
-			unset( $this->cache[ $cache_key ] );
-			$this->presentation_memoizer->clear( $cache_key );
+			unset( $this->cache[ $indexable->id ] );
+			$this->presentation_memoizer->clear( $indexable->id );
 			return;
 		}
 		if ( $indexable !== null ) {

@@ -8,6 +8,9 @@
 	"keywords": [ "description" ],
 	"textdomain": "default",
 	"attributes": {
+		"textAlign": {
+			"type": "string"
+		},
 		"level": {
 			"type": "number",
 			"default": 0
@@ -20,22 +23,13 @@
 	"example": {
 		"viewportWidth": 350,
 		"attributes": {
-			"style": {
-				"typography": {
-					"textAlign": "center"
-				}
-			}
+			"textAlign": "center"
 		}
 	},
 	"supports": {
 		"anchor": true,
 		"align": [ "wide", "full" ],
 		"html": false,
-		"background": {
-			"backgroundImage": true,
-			"backgroundSize": true,
-			"gradient": true
-		},
 		"color": {
 			"gradients": true,
 			"__experimentalDefaultControls": {
@@ -44,10 +38,6 @@
 			}
 		},
 		"contentRole": true,
-		"dimensions": {
-			"minHeight": true,
-			"minWidth": true
-		},
 		"spacing": {
 			"margin": true,
 			"padding": true,
@@ -59,7 +49,6 @@
 		"typography": {
 			"fontSize": true,
 			"lineHeight": true,
-			"textAlign": true,
 			"__experimentalFontFamily": true,
 			"__experimentalTextTransform": true,
 			"__experimentalTextDecoration": true,
@@ -67,7 +56,6 @@
 			"__experimentalFontWeight": true,
 			"__experimentalLetterSpacing": true,
 			"__experimentalWritingMode": true,
-			"fitText": true,
 			"__experimentalDefaultControls": {
 				"fontSize": true
 			}
@@ -80,8 +68,7 @@
 			"color": true,
 			"width": true,
 			"style": true
-		},
-		"shadow": true
+		}
 	},
 	"editorStyle": "wp-block-site-tagline-editor",
 	"style": "wp-block-site-tagline"

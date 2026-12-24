@@ -63,6 +63,9 @@
 		},
 		"gradient": {
 			"type": "string"
+		},
+		"width": {
+			"type": "number"
 		}
 	},
 	"supports": {
@@ -70,25 +73,12 @@
 		"splitting": true,
 		"align": false,
 		"alignWide": false,
-		"background": {
-			"backgroundImage": true,
-			"backgroundSize": true,
-			"gradient": true,
-			"__experimentalSkipSerialization": true
-		},
 		"color": {
 			"__experimentalSkipSerialization": true,
 			"gradients": true,
 			"__experimentalDefaultControls": {
 				"background": true,
 				"text": true
-			}
-		},
-		"dimensions": {
-			"width": true,
-			"__experimentalSkipSerialization": [ "width" ],
-			"__experimentalDefaultControls": {
-				"width": true
 			}
 		},
 		"typography": {
@@ -155,10 +145,6 @@
 		"root": ".wp-block-button .wp-block-button__link",
 		"typography": {
 			"writingMode": ".wp-block-button"
-		},
-		"dimensions": {
-			"root": ".wp-block-button",
-			"width": ".wp-block-button"
 		}
 	}
 }

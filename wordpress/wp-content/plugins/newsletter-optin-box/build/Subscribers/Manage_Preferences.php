@@ -97,8 +97,7 @@ class Manage_Preferences {
 			$subscriber = false;
 		}
 
-		$subscribed        = $subscriber && 'subscribed' === $subscriber->get_status();
-		$can_change_status = ! $subscriber || in_array( $subscriber->get_status(), array( 'subscribed', 'unsubscribed' ), true );
+		$subscribed = $subscriber && 'subscribed' === $subscriber->get_status();
 
 		?>
 			<style>
@@ -170,7 +169,7 @@ class Manage_Preferences {
 					</div>
 				<?php endif; ?>
 
-				<?php if ( $can_change_status && apply_filters( 'noptin_manage_subscriptions_show_status_field', true ) && ! empty( $atts['subscribe_label'] ) ) : ?>
+				<?php if ( apply_filters( 'noptin_manage_subscriptions_show_status_field', true ) && ! empty( $atts['subscribe_label'] ) ) : ?>
 					<input type="hidden" name="noptin_fields[status]" value="unsubscribed" />
 					<label class="noptin-field-wrapper noptin-field-wrapper--status" style="display: block;">
 						<input type="checkbox" name="noptin_fields[status]" value="subscribed" <?php checked( $subscribed ); ?> />
@@ -183,10 +182,6 @@ class Manage_Preferences {
 				<?php
 
 				foreach ( get_noptin_custom_fields( true ) as $custom_field ) {
-
-					if ( 'status' === $custom_field['merge_tag'] ) {
-						continue;
-					}
 
 					if ( ! empty( $custom_field['dynamic'] ) ) {
 						continue;
@@ -240,33 +235,33 @@ class Manage_Preferences {
 		}
 
 		// Verify nonce.
-		if ( ! is_string( $_POST['noptin-manage-subscription-nonce'] ) || ! wp_verify_nonce( $_POST['noptin-manage-subscription-nonce'], 'noptin-manage-subscription-nonce' ) ) {
+		if ( ! wp_verify_nonce( $_POST['noptin-manage-subscription-nonce'], 'noptin-manage-subscription-nonce' ) ) {
 			self::$error_message = __( 'Could not verify nonce. Please try again.', 'newsletter-optin-box' );
 			return;
 		}
 
-		// Malformed public payloads must not reach WordPress's string-only email validation.
-		$posted = is_array( $_POST['noptin_fields'] ) ? wp_unslash( $_POST['noptin_fields'] ) : array();
-		if ( empty( $posted['email'] ) || ! is_string( $posted['email'] ) || ! is_email( $posted['email'] ) ) {
+		$posted = wp_unslash( $_POST['noptin_fields'] );
+		if ( empty( $posted['email'] ) || ! is_email( $posted['email'] ) ) {
 			self::$error_message = __( 'Missing or invalid email address.', 'newsletter-optin-box' );
 			return;
 		}
 
 		$posted['email'] = sanitize_email( $posted['email'] );
 
-		$prepared = array( 'email' => $posted['email'] );
+		$prepared = array();
 
 		foreach ( get_noptin_custom_fields( true ) as $custom_field ) {
-			if ( 'status' === $custom_field['merge_tag'] ) {
-				continue;
-			}
-
 			if ( isset( $posted[ $custom_field['merge_tag'] ] ) ) {
 				$prepared[ $custom_field['merge_tag'] ] = $posted[ $custom_field['merge_tag'] ];
 			} elseif ( empty( $custom_field['dynamic'] ) && 'multi_checkbox' === $custom_field['type'] ) {
 				// Browsers omit multi-checkbox fields when all options are unchecked.
 				$prepared[ $custom_field['merge_tag'] ] = array();
 			}
+		}
+
+		// If status was not set, set it to unsubscribed.
+		if ( isset( $posted['status'] ) ) {
+			$prepared['status'] = $posted['status'];
 		}
 
 		$subscriber = false;
@@ -282,13 +277,6 @@ class Manage_Preferences {
 			) {
 				$subscriber = false;
 			}
-		}
-
-		// Start a separate subscription for a new address. Keep the original
-		// record tied to the address that received its preferences key.
-		$changing_email = $subscriber && strcasecmp( $subscriber->get_email(), $prepared['email'] ) !== 0;
-		if ( $changing_email ) {
-			$subscriber = false;
 		}
 
 		// Do not update existing subscribers unless the request has a valid subscriber key,
@@ -311,23 +299,6 @@ class Manage_Preferences {
 			}
 		}
 
-		// The status checkbox only controls new subscriptions and subscribers
-		// whose current status is subscribed or unsubscribed. Ignore forged values.
-		if (
-			isset( $posted['status'] ) &&
-			in_array( $posted['status'], array( 'subscribed', 'unsubscribed' ), true ) &&
-			( ! $subscriber || in_array( $subscriber->get_status(), array( 'subscribed', 'unsubscribed' ), true ) )
-		) {
-			$prepared['status'] = $posted['status'];
-		}
-
-		$double_optin_enabled = noptin_has_enabled_double_optin() || (bool) get_noptin_option( 'double_optin', false );
-		if ( $double_optin_enabled && ! $subscriber && isset( $prepared['status'] ) && 'subscribed' === $prepared['status'] ) {
-			// A new address must confirm its subscription. Existing unsubscribed
-			// records can be resubscribed by their key or their logged-in owner.
-			$prepared['status'] = 'pending';
-		}
-
 		// Create or update subscriber.
 		if ( empty( $subscriber ) ) {
 			$result = add_noptin_subscriber(
@@ -347,30 +318,8 @@ class Manage_Preferences {
 		} elseif ( is_wp_error( $result ) ) {
 			self::$error_message = $result->get_error_message();
 		} else {
-			$saved_subscriber = noptin_get_subscriber( $result );
-
-			if ( $saved_subscriber->exists() ) {
-				/**
-				 * Fires after a successful Manage Preferences form submission, even if no values changed.
-				 *
-				 * @param Subscriber $saved_subscriber The subscriber record saved by the form.
-				 */
-				do_action( 'noptin_subscriber_preferences_saved', $saved_subscriber );
-			}
-
-			if ( ! $double_optin_enabled || $saved_subscriber->get_confirmed() ) {
-				self::$updated_subscriber = $saved_subscriber;
-			}
-
-			if ( $changing_email ) {
-				self::$success_message = 'pending' === $saved_subscriber->get_status()
-					? __( 'The new address is pending email confirmation. Your original subscription is unchanged.', 'newsletter-optin-box' )
-					: __( 'Your preferences for the new address were saved. Your original subscription is unchanged.', 'newsletter-optin-box' );
-			} elseif ( 'pending' === $saved_subscriber->get_status() ) {
-				self::$success_message = __( 'Your subscription is pending email confirmation.', 'newsletter-optin-box' );
-			} else {
-				self::$success_message = __( 'Your changes have been saved', 'newsletter-optin-box' );
-			}
+			self::$updated_subscriber = noptin_get_subscriber( $result );
+			self::$success_message    = __( 'Your changes have been saved', 'newsletter-optin-box' );
 		}
 	}
 }

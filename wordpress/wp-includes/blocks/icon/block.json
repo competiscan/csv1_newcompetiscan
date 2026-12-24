@@ -11,18 +11,6 @@
 		"icon": {
 			"type": "string",
 			"role": "content"
-		},
-		"flipHorizontal": {
-			"type": "boolean",
-			"default": false
-		},
-		"flipVertical": {
-			"type": "boolean",
-			"default": false
-		},
-		"rotation": {
-			"type": "number",
-			"default": 0
 		}
 	},
 	"supports": {
@@ -31,25 +19,14 @@
 			"__experimentalSkipSerialization": true
 		},
 		"align": [ "left", "center", "right" ],
-		"background": {
-			"backgroundImage": true,
-			"backgroundSize": true,
-			"gradient": true,
-			"__experimentalSkipSerialization": true
-		},
 		"html": false,
 		"color": {
-			"__experimentalSkipSerialization": true,
-			"__experimentalDefaultControls": {
-				"background": true,
-				"text": true
-			}
+			"background": true,
+			"text": true,
+			"__experimentalSkipSerialization": true
 		},
 		"interactivity": {
 			"clientNavigation": true
-		},
-		"shadow": {
-			"__experimentalSkipSerialization": true
 		},
 		"__experimentalBorder": {
 			"color": true,
@@ -75,13 +52,7 @@
 		},
 		"dimensions": {
 			"width": true,
-			"minWidth": true,
-			"minHeight": true,
-			"__experimentalSkipSerialization": [
-				"width",
-				"minWidth",
-				"minHeight"
-			],
+			"__experimentalSkipSerialization": [ "width" ],
 			"__experimentalDefaultControls": {
 				"width": true
 			}
@@ -90,7 +61,6 @@
 	"selectors": {
 		"root": ".wp-block-icon svg",
 		"css": ".wp-block-icon",
-		"shadow": ".wp-block-icon svg",
 		"spacing": {
 			"margin": ".wp-block-icon"
 		}

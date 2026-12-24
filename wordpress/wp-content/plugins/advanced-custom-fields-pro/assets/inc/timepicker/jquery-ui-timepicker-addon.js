@@ -179,7 +179,7 @@
 					var attrValue = $input.attr( 'time:' + attrName );
 					if ( attrValue ) {
 						try {
-							inlineSettings[ attrName ] = JSON.parse( attrValue );
+							inlineSettings[ attrName ] = eval( attrValue );
 						} catch ( err ) {
 							inlineSettings[ attrName ] = attrValue;
 						}

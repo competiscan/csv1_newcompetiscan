@@ -14,8 +14,7 @@
   flex: 1 1 auto;
 }
 .wp-block-embed .components-placeholder__error {
-  word-break: normal;
-  overflow-wrap: break-word;
+  word-break: break-word;
 }
 
 .wp-block-post-content .wp-block-embed__learn-more a {

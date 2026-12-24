@@ -44,8 +44,6 @@ final class WP_Block_Type_Registry {
 	 *                                   of `WP_Block_Type`. See WP_Block_Type::__construct() for information
 	 *                                   on accepted arguments. Default empty array.
 	 * @return WP_Block_Type|false The registered block type on success, or false on failure.
-	 *
-	 * @phpstan-param (lowercase-string&non-falsy-string)|WP_Block_Type $name
 	 */
 	public function register( $name, $args = array() ) {
 		$block_type = null;
@@ -57,8 +55,7 @@ final class WP_Block_Type_Registry {
 		if ( ! is_string( $name ) ) {
 			_doing_it_wrong(
 				__METHOD__,
-				/* translators: %s: The received block type name type. */
-				sprintf( __( 'Block type names must be strings, received %s.' ), gettype( $name ) ),
+				__( 'Block type names must be strings.' ),
 				'5.0.0'
 			);
 			return false;
@@ -67,8 +64,7 @@ final class WP_Block_Type_Registry {
 		if ( preg_match( '/[A-Z]+/', $name ) ) {
 			_doing_it_wrong(
 				__METHOD__,
-				/* translators: %s: Block name. */
-				sprintf( __( 'Block type names must not contain uppercase characters. "%s" was given.' ), esc_html( $name ) ),
+				__( 'Block type names must not contain uppercase characters.' ),
 				'5.0.0'
 			);
 			return false;
@@ -78,8 +74,7 @@ final class WP_Block_Type_Registry {
 		if ( ! preg_match( $name_matcher, $name ) ) {
 			_doing_it_wrong(
 				__METHOD__,
-				/* translators: %s: Block name. */
-				sprintf( __( 'Block type names must contain a namespace prefix. Example: my-plugin/my-custom-block-type. "%s" was given.' ), esc_html( $name ) ),
+				__( 'Block type names must contain a namespace prefix. Example: my-plugin/my-custom-block-type' ),
 				'5.0.0'
 			);
 			return false;
@@ -197,7 +192,9 @@ final class WP_Block_Type_Registry {
 	 * @return WP_Block_Type_Registry The main instance.
 	 */
 	public static function get_instance() {
-		self::$instance ??= new self();
+		if ( null === self::$instance ) {
+			self::$instance = new self();
+		}
 
 		return self::$instance;
 	}

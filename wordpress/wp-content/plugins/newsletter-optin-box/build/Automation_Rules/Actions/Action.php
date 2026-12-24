@@ -19,24 +19,6 @@ abstract class Action extends \Hizzle\Noptin\Automation_Rules\Trigger_Action {
 	 */
 	public $is_action_or_trigger = 'action';
 
-	/** @var bool Whether action settings should be resolved as data. */
-	public $parse_action_settings = true;
-
-	/** @var string Default parser method for replacement escaping. */
-	public $action_settings_parser = 'replace_in_content';
-
-	/** @var array Field-specific parser method overrides. */
-	public $action_settings_parsers = array();
-
-	/**
-	 * Normalize legacy storage formats before resolving event data.
-	 * @param array $settings Saved settings.
-	 * @return array Structured settings.
-	 */
-	public function normalize_action_settings( $settings ) {
-		return $settings;
-	}
-
 	/**
 	 * Checks whether this trigger or action has settings for the add-new wizard.
 	 *
@@ -93,29 +75,6 @@ abstract class Action extends \Hizzle\Noptin\Automation_Rules\Trigger_Action {
 	 * @throws \Exception
 	 */
 	public function maybe_run( $subject, $rule, $args ) {
-		$previous                            = $rule->parse_action_settings_context;
-		$rule->parse_action_settings_context = $this->parse_action_settings && isset( $args['smart_tags'] ) ? array(
-			'parser'     => $args['smart_tags'],
-			'method'     => $this->action_settings_parser,
-			'methods'    => $this->action_settings_parsers,
-			'normalizer' => array( $this, 'normalize_action_settings' ),
-		) : null;
-
-		try {
-			return $this->execute_action( $subject, $rule, $args );
-		} finally {
-			$rule->parse_action_settings_context = $previous;
-		}
-	}
-
-	/**
-	 * Execute the action while its rule-local settings context is active.
-	 * @param mixed $subject Event subject.
-	 * @param Automation_Rule $rule Current rule.
-	 * @param array $args Event arguments.
-	 * @return mixed Action result.
-	 */
-	private function execute_action( $subject, $rule, $args ) {
 		// Set the current email.
 		$GLOBALS['current_noptin_rule']  = $rule->get_id();
 		$GLOBALS['current_noptin_email'] = $this->get_subject_email( $subject, $rule, $args );
@@ -127,6 +86,24 @@ abstract class Action extends \Hizzle\Noptin\Automation_Rules\Trigger_Action {
 
 		// Run the action.
 		$result = $this->run( $subject, $rule, $args );
+
+		// Record activity.
+		$subject_email = $this->get_subject_email( $subject, $rule, $args );
+		if ( is_email( $subject_email ) ) {
+			$action  = $this->get_name();
+			$trigger = $rule->get_trigger();
+			$trigger = $trigger ? $trigger->get_name() : $rule->get_trigger_id();
+
+			noptin_record_subscriber_activity(
+				$subject_email,
+				sprintf(
+					// translators: %1 is the trigger, %2 is the action.
+					'Excecuting automation rule, Trigger: %1$s, Action: %2$s.',
+					'<code>' . esc_html( $trigger ) . '</code>',
+					'<code>' . esc_html( $action ) . '</code>'
+				) . ( is_wp_error( $result ) ? ' <span style="color: red;">' . $result->get_error_message() . '</span>' : '' )
+			);
+		}
 
 		if ( is_wp_error( $result ) ) {
 			throw new \Exception( esc_html( $result->get_error_message() ) );

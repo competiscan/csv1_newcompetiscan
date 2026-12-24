@@ -24,7 +24,6 @@ class WP_Theme_JSON_Resolver {
 	 * Container for keep track of registered blocks.
 	 *
 	 * @since 6.1.0
-	 * @since 7.2.0 Added the `merged` entry.
 	 * @var array
 	 */
 	protected static $blocks_cache = array(
@@ -32,22 +31,13 @@ class WP_Theme_JSON_Resolver {
 		'blocks' => array(),
 		'theme'  => array(),
 		'user'   => array(),
-		'merged' => array(),
 	);
-
-	/**
-	 * Merged data keyed by origin.
-	 *
-	 * @since 7.2.0
-	 * @var array
-	 */
-	protected static $merged = array();
 
 	/**
 	 * Container for data coming from core.
 	 *
 	 * @since 5.8.0
-	 * @var WP_Theme_JSON|null
+	 * @var WP_Theme_JSON
 	 */
 	protected static $core = null;
 
@@ -55,7 +45,7 @@ class WP_Theme_JSON_Resolver {
 	 * Container for data coming from the blocks.
 	 *
 	 * @since 6.1.0
-	 * @var WP_Theme_JSON|null
+	 * @var WP_Theme_JSON
 	 */
 	protected static $blocks = null;
 
@@ -63,7 +53,7 @@ class WP_Theme_JSON_Resolver {
 	 * Container for data coming from the theme.
 	 *
 	 * @since 5.8.0
-	 * @var WP_Theme_JSON|null
+	 * @var WP_Theme_JSON
 	 */
 	protected static $theme = null;
 
@@ -71,7 +61,7 @@ class WP_Theme_JSON_Resolver {
 	 * Container for data coming from the user.
 	 *
 	 * @since 5.9.0
-	 * @var WP_Theme_JSON|null
+	 * @var WP_Theme_JSON
 	 */
 	protected static $user = null;
 
@@ -80,7 +70,7 @@ class WP_Theme_JSON_Resolver {
 	 * that holds the user data.
 	 *
 	 * @since 5.9.0
-	 * @var int|null
+	 * @var int
 	 */
 	protected static $user_custom_post_type_id = null;
 
@@ -89,7 +79,7 @@ class WP_Theme_JSON_Resolver {
 	 *
 	 * @since 5.8.0 As `$theme_json_i18n`.
 	 * @since 5.9.0 Renamed from `$theme_json_i18n` to `$i18n_schema`.
-	 * @var array|null
+	 * @var array
 	 */
 	protected static $i18n_schema = null;
 
@@ -202,11 +192,9 @@ class WP_Theme_JSON_Resolver {
 	 * Checks whether the registered blocks were already processed for this origin.
 	 *
 	 * @since 6.1.0
-	 * @since 7.2.0 Added the 'merged' origin.
 	 *
 	 * @param string $origin Data source for which to cache the blocks.
-	 *                       Valid values are 'core', 'blocks', 'theme', 'user',
-	 *                       and 'merged'.
+	 *                       Valid values are 'core', 'blocks', 'theme', and 'user'.
 	 * @return bool True on success, false otherwise.
 	 */
 	protected static function has_same_registered_blocks( $origin ) {
@@ -246,14 +234,12 @@ class WP_Theme_JSON_Resolver {
 	 *              Added registration and merging of block style variations from partial theme.json files and the block styles registry.
 	 *
 	 * @param array $deprecated Deprecated. Not used.
-	 * @param array $options    {
+	 * @param array $options {
 	 *     Options arguments.
 	 *
 	 *     @type bool $with_supports Whether to include theme supports in the data. Default true.
 	 * }
 	 * @return WP_Theme_JSON Entity that holds theme data.
-	 *
-	 * @phpstan-param array{} $deprecated
 	 */
 	public static function get_theme_data( $deprecated = array(), $options = array() ) {
 		if ( ! empty( $deprecated ) ) {
@@ -293,8 +279,8 @@ class WP_Theme_JSON_Resolver {
 			 * See test_add_registered_block_styles_to_theme_data and test_unwraps_block_style_variations.
 			 *
 			 */
-			$theme_json_data = self::inject_variations_from_block_style_variation_files( $theme_json_data, $variations );
-			$theme_json_data = self::inject_variations_from_block_styles_registry( $theme_json_data );
+			$theme_json_data = static::inject_variations_from_block_style_variation_files( $theme_json_data, $variations );
+			$theme_json_data = static::inject_variations_from_block_styles_registry( $theme_json_data );
 
 			/**
 			 * Filters the data provided by the theme for global styles and settings.
@@ -414,7 +400,7 @@ class WP_Theme_JSON_Resolver {
 		$config = array( 'version' => WP_Theme_JSON::LATEST_SCHEMA );
 		foreach ( $blocks as $block_name => $block_type ) {
 			if ( isset( $block_type->supports['__experimentalStyle'] ) ) {
-				$config['styles']['blocks'][ $block_name ] = self::remove_json_comments( $block_type->supports['__experimentalStyle'] );
+				$config['styles']['blocks'][ $block_name ] = static::remove_json_comments( $block_type->supports['__experimentalStyle'] );
 			}
 
 			if (
@@ -464,7 +450,7 @@ class WP_Theme_JSON_Resolver {
 		unset( $input_array['//'] );
 		foreach ( $input_array as $k => $v ) {
 			if ( is_array( $v ) ) {
-				$input_array[ $k ] = self::remove_json_comments( $v );
+				$input_array[ $k ] = static::remove_json_comments( $v );
 			}
 		}
 
@@ -650,7 +636,6 @@ class WP_Theme_JSON_Resolver {
 	 *              added the `$origin` parameter.
 	 * @since 6.1.0 Added block data and generation of spacingSizes array.
 	 * @since 6.2.0 Changed ' $origin' parameter values to 'default', 'blocks', 'theme' or 'custom'.
-	 * @since 7.2.0 Caches the merged data per origin for the request and returns a copy of it.
 	 *
 	 * @param string $origin Optional. To what level should we merge data: 'default', 'blocks', 'theme' or 'custom'.
 	 *                       'custom' is used as default value as well as fallback value if the origin is unknown.
@@ -661,39 +646,25 @@ class WP_Theme_JSON_Resolver {
 			_deprecated_argument( __FUNCTION__, '5.9.0' );
 		}
 
-		if ( ! in_array( $origin, array( 'default', 'blocks', 'theme', 'custom' ), true ) ) {
-			$origin = 'custom';
-		}
-
-		/*
-		 * Discard the merged data when blocks were registered after the last merge.
-		 *
-		 * This check detects new blocks, not theme support changes. Call
-		 * clean_cached_data() after changing theme supports to refresh the merged data.
-		 */
-		if ( ! static::has_same_registered_blocks( 'merged' ) ) {
-			static::$merged = array();
-		}
-		if ( isset( static::$merged[ $origin ] ) ) {
-			return clone static::$merged[ $origin ];
-		}
-
 		$result = new WP_Theme_JSON();
 		$result->merge( static::get_core_data() );
-		if ( 'default' !== $origin ) {
-			$result->merge( static::get_block_data() );
-		}
-		if ( 'theme' === $origin || 'custom' === $origin ) {
-			$result->merge( static::get_theme_data() );
-		}
-		if ( 'custom' === $origin ) {
-			$result->merge( static::get_user_data() );
+		if ( 'default' === $origin ) {
+			return $result;
 		}
 
-		static::$merged[ $origin ] = $result;
+		$result->merge( static::get_block_data() );
+		if ( 'blocks' === $origin ) {
+			return $result;
+		}
 
-		// Return a clone so callers can modify the result without changing the cache.
-		return clone $result;
+		$result->merge( static::get_theme_data() );
+		if ( 'theme' === $origin ) {
+			return $result;
+		}
+
+		$result->merge( static::get_user_data() );
+
+		return $result;
 	}
 
 	/**
@@ -760,13 +731,16 @@ class WP_Theme_JSON_Resolver {
 	 *              and `$i18n_schema` variables to reset.
 	 * @since 6.1.0 Added the `$blocks` and `$blocks_cache` variables
 	 *              to reset.
-	 * @since 7.2.0 Added the `$merged` variable to reset.
 	 */
 	public static function clean_cached_data() {
 		static::$core                     = null;
 		static::$blocks                   = null;
-		static::$blocks_cache             = array_fill_keys( array_keys( static::$blocks_cache ), array() );
-		static::$merged                   = array();
+		static::$blocks_cache             = array(
+			'core'   => array(),
+			'blocks' => array(),
+			'theme'  => array(),
+			'user'   => array(),
+		);
 		static::$theme                    = null;
 		static::$user                     = null;
 		static::$user_custom_post_type_id = null;
@@ -831,10 +805,10 @@ class WP_Theme_JSON_Resolver {
 		$base_directory     = get_stylesheet_directory() . '/styles';
 		$template_directory = get_template_directory() . '/styles';
 		if ( is_dir( $base_directory ) ) {
-			$variation_files = self::recursively_iterate_json( $base_directory );
+			$variation_files = static::recursively_iterate_json( $base_directory );
 		}
 		if ( is_dir( $template_directory ) && $template_directory !== $base_directory ) {
-			$variation_files_parent = self::recursively_iterate_json( $template_directory );
+			$variation_files_parent = static::recursively_iterate_json( $template_directory );
 			// If the child and parent variation file basename are the same, only include the child theme's.
 			foreach ( $variation_files_parent as $parent_path => $parent ) {
 				foreach ( $variation_files as $child_path => $child ) {
@@ -848,7 +822,7 @@ class WP_Theme_JSON_Resolver {
 		ksort( $variation_files );
 		foreach ( $variation_files as $path => $file ) {
 			$decoded_file = self::read_json_file( $path );
-			if ( is_array( $decoded_file ) && self::style_variation_has_scope( $decoded_file, $scope ) ) {
+			if ( is_array( $decoded_file ) && static::style_variation_has_scope( $decoded_file, $scope ) ) {
 				$translated = static::translate( $decoded_file, wp_get_theme()->get( 'TextDomain' ) );
 				$variation  = ( new WP_Theme_JSON( $translated ) )->get_raw_data();
 				if ( empty( $variation['title'] ) ) {

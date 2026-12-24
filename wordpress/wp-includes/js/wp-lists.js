@@ -5,9 +5,7 @@
 /* global ajaxurl, wpAjax */
 
 /**
- * Handles the dynamic functionality needed for lists.
- *
- * @param {JQueryStatic} $ The jQuery object.
+ * @param {jQuery} $ jQuery object.
  */
 ( function( $ ) {
 var functions = {
@@ -24,7 +22,7 @@ var functions = {
 wpList = {
 
 	/**
-	 * @member {Object}
+	 * @member {object}
 	 */
 	settings: {
 
@@ -110,9 +108,9 @@ wpList = {
 		 * Callback that's run before a request is made.
 		 *
 		 * @callback wpList~confirm
-		 * @param {Object}      this
+		 * @param {object}      this
 		 * @param {HTMLElement} list            The list DOM element.
-		 * @param {Object}      settings        Settings for the current list.
+		 * @param {object}      settings        Settings for the current list.
 		 * @param {string}      action          The type of action to perform: 'add', 'delete', or 'dim'.
 		 * @param {string}      backgroundColor Background color of the list's DOM element.
 		 * @return {boolean} Whether to proceed with the action or not.
@@ -125,7 +123,7 @@ wpList = {
 		 * Allows to cancel the request.
 		 *
 		 * @callback wpList~addBefore
-		 * @param {Object} settings Settings for the Ajax request.
+		 * @param {object} settings Settings for the Ajax request.
 		 * @return {object|boolean} Settings for the Ajax request or false to abort.
 		 */
 		addBefore: null,
@@ -135,11 +133,11 @@ wpList = {
 		 *
 		 * @callback wpList~addAfter
 		 * @param {XML}    returnedResponse Raw response returned from the server.
-		 * @param {Object} settings         Settings for the Ajax request.
+		 * @param {object} settings         Settings for the Ajax request.
 		 * @param {jqXHR}  settings.xml     jQuery XMLHttpRequest object.
 		 * @param {string} settings.status  Status of the request: 'success', 'notmodified', 'nocontent', 'error',
 		 *                                  'timeout', 'abort', or 'parsererror'.
-		 * @param {Object} settings.parsed  Parsed response object.
+		 * @param {object} settings.parsed  Parsed response object.
 		 */
 		addAfter: null,
 
@@ -149,7 +147,7 @@ wpList = {
 		 * Allows to cancel the request.
 		 *
 		 * @callback wpList~delBefore
-		 * @param {Object}      settings Settings for the Ajax request.
+		 * @param {object}      settings Settings for the Ajax request.
 		 * @param {HTMLElement} list     The list DOM element.
 		 * @return {object|boolean} Settings for the Ajax request or false to abort.
 		 */
@@ -160,11 +158,11 @@ wpList = {
 		 *
 		 * @callback wpList~delAfter
 		 * @param {XML}    returnedResponse Raw response returned from the server.
-		 * @param {Object} settings         Settings for the Ajax request.
+		 * @param {object} settings         Settings for the Ajax request.
 		 * @param {jqXHR}  settings.xml     jQuery XMLHttpRequest object.
 		 * @param {string} settings.status  Status of the request: 'success', 'notmodified', 'nocontent', 'error',
 		 *                                  'timeout', 'abort', or 'parsererror'.
-		 * @param {Object} settings.parsed  Parsed response object.
+		 * @param {object} settings.parsed  Parsed response object.
 		 */
 		delAfter: null,
 
@@ -174,7 +172,7 @@ wpList = {
 		 * Allows to cancel the request.
 		 *
 		 * @callback wpList~dimBefore
-		 * @param {Object} settings Settings for the Ajax request.
+		 * @param {object} settings Settings for the Ajax request.
 		 * @return {object|boolean} Settings for the Ajax request or false to abort.
 		 */
 		dimBefore: null,
@@ -184,11 +182,11 @@ wpList = {
 		 *
 		 * @callback wpList~dimAfter
 		 * @param {XML}    returnedResponse Raw response returned from the server.
-		 * @param {Object} settings         Settings for the Ajax request.
+		 * @param {object} settings         Settings for the Ajax request.
 		 * @param {jqXHR}  settings.xml     jQuery XMLHttpRequest object.
 		 * @param {string} settings.status  Status of the request: 'success', 'notmodified', 'nocontent', 'error',
 		 *                                  'timeout', 'abort', or 'parsererror'.
-		 * @param {Object} settings.parsed  Parsed response object.
+		 * @param {object} settings.parsed  Parsed response object.
 		 */
 		dimAfter: null
 	},
@@ -226,7 +224,7 @@ wpList = {
 	 * data[2] - ID of the parent element of all inputs necessary for the request.
 	 * data[3] - Hex color to be used in this request. If data[0] is 'dim', dim class.
 	 * data[4] - Additional arguments in query syntax that are added to the request. Example: 'post_id=1234'.
-	 * If data[0] is 'dim', dim add color.
+	 *           If data[0] is 'dim', dim add color.
 	 * data[5] - Only available if data[0] is 'dim', dim delete color.
 	 * data[6] - Only available if data[0] is 'dim', additional arguments in query syntax that are added to the request.
 	 *
@@ -739,7 +737,7 @@ wpList = {
 	/**
 	 * Registers event handlers to add, delete, and dim items.
 	 *
-	 * @param {string} elementId ID of the element to process, including leading #.
+	 * @param {string} elementId
 	 */
 	process: function( elementId ) {
 		var list     = this,
@@ -812,31 +810,31 @@ wpList = {
 /**
  * Initializes wpList object.
  *
- * @param {Object}   settings             The settings for the wpList instance.
- * @param {string}   settings.url         URL for ajax calls. Default: ajaxurl.
- * @param {string}   settings.type        The HTTP method to use for Ajax requests. Default: 'POST'.
- * @param {string}   settings.response    ID of the element the parsed ajax response will be stored in.
- *                                        Default: 'ajax-response'.
+ * @param {Object}           settings
+ * @param {string}           settings.url         URL for ajax calls. Default: ajaxurl.
+ * @param {string}           settings.type        The HTTP method to use for Ajax requests. Default: 'POST'.
+ * @param {string}           settings.response    ID of the element the parsed ajax response will be stored in.
+ *                                                Default: 'ajax-response'.
  *
- * @param {string}   settings.what        Default: ''.
- * @param {string}   settings.alt         CSS class name for alternate styling. Default: 'alternate'.
- * @param {number}   settings.altOffset   Offset to start alternate styling from. Default: 0.
- * @param {string}   settings.addColor    Hex code or 'none' to disable animation. Default: '#ffff33'.
- * @param {string}   settings.delColor    Hex code or 'none' to disable animation. Default: '#faafaa'.
- * @param {string}   settings.dimAddColor Hex code or 'none' to disable animation. Default: '#ffff33'.
- * @param {string}   settings.dimDelColor Hex code or 'none' to disable animation. Default: '#ff3333'.
+ * @param {string}           settings.what        Default: ''.
+ * @param {string}           settings.alt         CSS class name for alternate styling. Default: 'alternate'.
+ * @param {number}           settings.altOffset   Offset to start alternate styling from. Default: 0.
+ * @param {string}           settings.addColor    Hex code or 'none' to disable animation. Default: '#ffff33'.
+ * @param {string}           settings.delColor    Hex code or 'none' to disable animation. Default: '#faafaa'.
+ * @param {string}           settings.dimAddColor Hex code or 'none' to disable animation. Default: '#ffff33'.
+ * @param {string}           settings.dimDelColor Hex code or 'none' to disable animation. Default: '#ff3333'.
  *
- * @param {Function} settings.confirm     Callback that's run before a request is made. Default: null.
- * @param {Function} settings.addBefore   Callback that's run before an item gets added to the list.
- *                                        Default: null.
- * @param {Function} settings.addAfter    Callback that's run after an item got added to the list.
- *                                        Default: null.
- * @param {Function} settings.delBefore   Callback that's run before an item gets deleted from the list.
- *                                        Default: null.
- * @param {Function} settings.delAfter    Callback that's run after an item got deleted from the list.
- *                                        Default: null.
- * @param {Function} settings.dimBefore   Callback that's run before an item gets dim'd. Default: null.
- * @param {Function} settings.dimAfter    Callback that's run after an item got dim'd. Default: null.
+ * @param {wpList~confirm}   settings.confirm     Callback that's run before a request is made. Default: null.
+ * @param {wpList~addBefore} settings.addBefore   Callback that's run before an item gets added to the list.
+ *                                                Default: null.
+ * @param {wpList~addAfter}  settings.addAfter    Callback that's run after an item got added to the list.
+ *                                                Default: null.
+ * @param {wpList~delBefore} settings.delBefore   Callback that's run before an item gets deleted from the list.
+ *                                                Default: null.
+ * @param {wpList~delAfter}  settings.delAfter    Callback that's run after an item got deleted from the list.
+ *                                                Default: null.
+ * @param {wpList~dimBefore} settings.dimBefore   Callback that's run before an item gets dim'd. Default: null.
+ * @param {wpList~dimAfter}  settings.dimAfter    Callback that's run after an item got dim'd. Default: null.
  * @return {$.fn} wpList API function.
  */
 $.fn.wpList = function( settings ) {

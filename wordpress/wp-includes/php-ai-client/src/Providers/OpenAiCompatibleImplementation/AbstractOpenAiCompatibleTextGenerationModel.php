@@ -361,12 +361,7 @@ abstract class AbstractOpenAiCompatibleTextGenerationModel extends AbstractApiBa
     {
         $tools = [];
         foreach ($functionDeclarations as $functionDeclaration) {
-            $function = ['name' => $functionDeclaration->getName(), 'description' => $functionDeclaration->getDescription()];
-            $parameters = $this->prepareFunctionParametersForRequest($functionDeclaration);
-            if ($parameters !== null) {
-                $function['parameters'] = $parameters;
-            }
-            $tools[] = ['type' => 'function', 'function' => $function];
+            $tools[] = ['type' => 'function', 'function' => $functionDeclaration->toArray()];
         }
         return $tools;
     }

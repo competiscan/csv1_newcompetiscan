@@ -115,7 +115,7 @@ abstract class Trigger extends \Hizzle\Noptin\Automation_Rules\Trigger_Action {
 			),
 			'cookie'           => array(
 				'description'       => __( 'Data from a cookie.', 'newsletter-optin-box' ),
-				'callback'          => 'Hizzle\\Noptin\\Core\\Dynamic_Content_Tags::get_cookie',
+				'callback'          => 'Noptin_Dynamic_Content_Tags::get_cookie',
 				'example'           => "cookie name='my_cookie' default='Default Value'",
 				'conditional_logic' => 'string',
 			),
@@ -138,7 +138,7 @@ abstract class Trigger extends \Hizzle\Noptin\Automation_Rules\Trigger_Action {
 			),
 			'date'             => array(
 				'description'       => __( 'The current date', 'newsletter-optin-box' ),
-				'callback'          => 'Hizzle\\Noptin\\Core\\Dynamic_Content_Tags::get_date',
+				'callback'          => 'Noptin_Dynamic_Content_Tags::get_date',
 				'example'           => 'date format="j, F Y" localized=1',
 				'conditional_logic' => 'date',
 				'placeholder'       => current_time( 'Y-m-d' ),
@@ -181,7 +181,7 @@ abstract class Trigger extends \Hizzle\Noptin\Automation_Rules\Trigger_Action {
 
 			'time'             => array(
 				'description' => __( 'The current time', 'newsletter-optin-box' ),
-				'callback'    => 'Hizzle\\Noptin\\Core\\Dynamic_Content_Tags::get_time',
+				'callback'    => 'Noptin_Dynamic_Content_Tags::get_time',
 				'example'     => 'time format="g:i a" localized=1',
 			),
 
@@ -417,11 +417,6 @@ abstract class Trigger extends \Hizzle\Noptin\Automation_Rules\Trigger_Action {
 	 * @return bool
 	 */
 	public function is_rule_valid_for_args( $rule, $args, $subject, $action ) {
-
-		if ( $this->forcePremium && ! noptin_has_alk() ) {
-			log_noptin_message( 'Automation trigger "' . $this->get_id() . '" requires an active Noptin Premium license on this site.' );
-			return false;
-		}
 
 		// Set the current email.
 		$GLOBALS['current_noptin_rule']  = $rule->get_id();

@@ -25,20 +25,9 @@ class WP_Plugins_List_Table extends WP_List_Table {
 	protected $show_autoupdates = true;
 
 	/**
-	 * The auto-update message shown for plugins with an update available.
-	 *
-	 * Determined once per list table, as it is the same for every plugin.
-	 *
-	 * @since 7.2.0
-	 *
-	 * @var string|null Null until first needed.
-	 */
-	private $auto_update_message = null;
-
-	/**
 	 * Constructor.
 	 *
-	 * @since 3.2.0
+	 * @since 3.1.0
 	 *
 	 * @see WP_List_Table::__construct() for more information on default arguments.
 	 *
@@ -74,41 +63,27 @@ class WP_Plugins_List_Table extends WP_List_Table {
 	}
 
 	/**
-	 * Gets the CSS classes for the list table element.
-	 *
-	 * @since 3.1.0
-	 *
-	 * @return string[] Array of CSS classes for the table tag.
-	 *
-	 * @phpstan-return non-empty-list<string>
+	 * @return array
 	 */
 	protected function get_table_classes() {
 		return array( 'widefat', $this->_args['plural'] );
 	}
 
 	/**
-	 * Checks whether the current user can activate plugins for this screen.
-	 *
-	 * @since 3.1.0
-	 *
-	 * @return bool Whether the current user can activate plugins.
+	 * @return bool
 	 */
 	public function ajax_user_can() {
 		return current_user_can( 'activate_plugins' );
 	}
 
 	/**
-	 * Prepares the list of items for displaying.
-	 *
-	 * @since 3.1.0
-	 *
-	 * @global string                                             $status  Current plugin status filter slug.
-	 * @global array<string, array<string, array<string, mixed>>> $plugins Array of plugin data arrays grouped by status.
-	 * @global array<string, int>                                 $totals  Count of plugins for each status group.
-	 * @global int                                                $page    Current page number.
-	 * @global string                                             $orderby Column name to sort by.
-	 * @global string                                             $order   Sort direction, 'ASC' or 'DESC'.
-	 * @global string                                             $s       URL-encoded search term.
+	 * @global string $status
+	 * @global array  $plugins
+	 * @global array  $totals
+	 * @global int    $page
+	 * @global string $orderby
+	 * @global string $order
+	 * @global string $s
 	 */
 	public function prepare_items() {
 		global $status, $plugins, $totals, $page, $orderby, $order, $s;
@@ -389,14 +364,10 @@ class WP_Plugins_List_Table extends WP_List_Table {
 	}
 
 	/**
-	 * Callback to filter plugins by a search term.
-	 *
-	 * @since 3.1.0
-	 *
 	 * @global string $s URL encoded search term.
 	 *
-	 * @param array<string, mixed> $plugin Plugin data array to check against the search term.
-	 * @return bool True if the plugin matches the search term, false otherwise.
+	 * @param array $plugin
+	 * @return bool
 	 */
 	public function _search_callback( $plugin ) {
 		global $s;
@@ -411,16 +382,11 @@ class WP_Plugins_List_Table extends WP_List_Table {
 	}
 
 	/**
-	 * Callback to sort plugins by a given column.
-	 *
-	 * @since 3.1.0
-	 *
-	 * @global string $orderby The column name to sort by.
-	 * @global string $order   The sort direction ('ASC' or 'DESC').
-	 *
-	 * @param array<string, mixed> $plugin_a First plugin data array to compare.
-	 * @param array<string, mixed> $plugin_b Second plugin data array to compare.
-	 * @return int Negative if $plugin_a sorts before $plugin_b, positive if after, 0 if equal.
+	 * @global string $orderby
+	 * @global string $order
+	 * @param array $plugin_a
+	 * @param array $plugin_b
+	 * @return int
 	 */
 	public function _order_callback( $plugin_a, $plugin_b ) {
 		global $orderby, $order;
@@ -440,11 +406,7 @@ class WP_Plugins_List_Table extends WP_List_Table {
 	}
 
 	/**
-	 * Message to be displayed when there are no items.
-	 *
-	 * @since 3.1.0
-	 *
-	 * @global array<string, array<string, array<string, mixed>>> $plugins Array of plugin data arrays grouped by status.
+	 * @global array $plugins
 	 */
 	public function no_items() {
 		global $plugins;
@@ -497,13 +459,9 @@ class WP_Plugins_List_Table extends WP_List_Table {
 	}
 
 	/**
-	 * Gets the list of columns for this list table.
+	 * @global string $status
 	 *
-	 * @since 3.1.0
-	 *
-	 * @global string $status Current plugin status filter slug.
-	 *
-	 * @return array<string, string> An associative array of column titles keyed by their column name.
+	 * @return string[] Array of column titles keyed by their column name.
 	 */
 	public function get_columns() {
 		global $status;
@@ -522,25 +480,16 @@ class WP_Plugins_List_Table extends WP_List_Table {
 	}
 
 	/**
-	 * Gets the list of sortable columns for this list table.
-	 *
-	 * @since 3.1.0
-	 *
-	 * @return array<string, array<int, string|bool>|string> An associative array of sortable columns.
+	 * @return array
 	 */
 	protected function get_sortable_columns() {
 		return array();
 	}
 
 	/**
-	 * Gets an associative array of status filter links for the views area.
-	 *
-	 * @since 3.1.0
-	 *
-	 * @global array<string, int> $totals Count of plugins for each status group.
-	 * @global string             $status Current plugin status filter slug.
-	 *
-	 * @return array<string, string> An associative array of views.
+	 * @global array $totals
+	 * @global string $status
+	 * @return array
 	 */
 	protected function get_views() {
 		global $totals, $status;
@@ -667,13 +616,8 @@ class WP_Plugins_List_Table extends WP_List_Table {
 	}
 
 	/**
-	 * Gets the available bulk actions for the plugins list table.
-	 *
-	 * @since 3.1.0
-	 *
-	 * @global string $status Current plugin status filter slug.
-	 *
-	 * @return array<string, string> An associative array of bulk actions.
+	 * @global string $status
+	 * @return array
 	 */
 	protected function get_bulk_actions() {
 		global $status;
@@ -711,14 +655,8 @@ class WP_Plugins_List_Table extends WP_List_Table {
 	}
 
 	/**
-	 * Displays the bulk actions dropdown.
-	 *
-	 * @since 3.1.0
-	 *
-	 * @global string $status Current plugin status filter slug.
-	 *
-	 * @param string $which The location of the bulk actions: Either 'top' or 'bottom'.
-	 *                      This is designated as optional for backward compatibility.
+	 * @global string $status
+	 * @param string $which
 	 */
 	public function bulk_actions( $which = '' ) {
 		global $status;
@@ -731,13 +669,8 @@ class WP_Plugins_List_Table extends WP_List_Table {
 	}
 
 	/**
-	 * Displays extra table navigation for the plugins list table.
-	 *
-	 * @since 3.1.0
-	 *
-	 * @global string $status Current plugin status filter slug.
-	 *
-	 * @param string $which The location: 'top' or 'bottom'.
+	 * @global string $status
+	 * @param string $which
 	 */
 	protected function extra_tablenav( $which ) {
 		global $status;
@@ -767,13 +700,7 @@ class WP_Plugins_List_Table extends WP_List_Table {
 	}
 
 	/**
-	 * Gets the current action selected from the bulk actions dropdown.
-	 *
-	 * Also handles the 'clear-recent-list' action from the Recently Active plugins screen.
-	 *
-	 * @since 3.1.0
-	 *
-	 * @return string|false The action name. False if no action was selected.
+	 * @return string
 	 */
 	public function current_action() {
 		if ( isset( $_POST['clear-recent-list'] ) ) {
@@ -788,7 +715,7 @@ class WP_Plugins_List_Table extends WP_List_Table {
 	 *
 	 * @since 3.1.0
 	 *
-	 * @global string $status Current plugin status filter slug.
+	 * @global string $status
 	 */
 	public function display_rows() {
 		global $status;
@@ -803,17 +730,12 @@ class WP_Plugins_List_Table extends WP_List_Table {
 	}
 
 	/**
-	 * Generates the markup for a single plugin row.
+	 * @global string $status
+	 * @global int $page
+	 * @global string $s
+	 * @global array $totals
 	 *
-	 * @since 3.1.0
-	 *
-	 * @global string             $status Current plugin status filter slug.
-	 * @global int                $page   Current page number.
-	 * @global string             $s      URL-encoded search term.
-	 * @global array<string, int> $totals Count of plugins for each status group.
-	 *
-	 * @param array $item The current item. An array containing the plugin file path and plugin data.
-	 * @phpstan-param array{string, array<string, mixed>} $item
+	 * @param array $item
 	 */
 	public function single_row( $item ) {
 		global $status, $page, $s, $totals;
@@ -1246,12 +1168,12 @@ class WP_Plugins_List_Table extends WP_List_Table {
 
 			switch ( $column_name ) {
 				case 'cb':
-					echo "<td class='check-column'>$checkbox</td>";
+					echo "<th scope='row' class='check-column'>$checkbox</th>";
 					break;
 				case 'name':
-					echo "<th scope='row' class='plugin-title column-primary' aria-label='" . esc_attr( $plugin_name ) . "'><strong>$plugin_name</strong>";
+					echo "<td class='plugin-title column-primary'><strong>$plugin_name</strong>";
 					echo $this->row_actions( $actions, true );
-					echo '</th>';
+					echo '</td>';
 					break;
 				case 'description':
 					$classes = 'column-description desc';
@@ -1445,14 +1367,10 @@ class WP_Plugins_List_Table extends WP_List_Table {
 					}
 
 					if ( ! empty( $plugin_data['update'] ) ) {
-						if ( null === $this->auto_update_message ) {
-							$this->auto_update_message = wp_get_auto_update_message( 'plugin' );
-						}
-
 						$html[] = sprintf(
 							'<div class="auto-update-time%s">%s</div>',
 							$time_class,
-							$this->auto_update_message
+							wp_get_auto_update_message()
 						);
 					}
 
@@ -1636,36 +1554,7 @@ class WP_Plugins_List_Table extends WP_List_Table {
 			return;
 		}
 
-		$dependency_note = '';
-
-		if ( $this->screen->in_admin( 'network' ) ) {
-			$is_network_active = is_plugin_active_for_network( $dependency );
-
-			if ( $is_network_active && current_user_can( 'manage_network_plugins' ) && WP_Plugin_Dependencies::has_active_dependents( $dependency ) ) {
-				$dependency_note = __( 'Note: This plugin cannot be deactivated until the plugins that require it are deactivated.' );
-			} elseif ( ! $is_network_active && ! is_plugin_active( $dependency ) && current_user_can( 'delete_plugins' ) && ! WP_Plugin_Dependencies::has_circular_dependency( $dependency ) ) {
-				$dependency_note = __( 'Note: This plugin cannot be deleted until the plugins that require it are deleted.' );
-			}
-		} else {
-			$is_active = is_plugin_active( $dependency );
-
-			if ( $is_active && ! is_plugin_active_for_network( $dependency ) && current_user_can( 'deactivate_plugin', $dependency ) && WP_Plugin_Dependencies::has_active_dependents( $dependency ) ) {
-				$dependency_note = __( 'Note: This plugin cannot be deactivated until the plugins that require it are deactivated.' );
-			} elseif ( ! $is_active && ! is_multisite() && current_user_can( 'delete_plugins' ) && ! WP_Plugin_Dependencies::has_circular_dependency( $dependency ) ) {
-				$dependency_note = __( 'Note: This plugin cannot be deleted until the plugins that require it are deleted.' );
-			}
-		}
-
-		$dependency_notice = '';
-		if ( '' !== $dependency_note ) {
-			$dependency_notice = wp_get_admin_notice(
-				$dependency_note,
-				array(
-					'type'               => 'warning',
-					'additional_classes' => array( 'inline' ),
-				)
-			);
-		}
+		$dependency_note = __( 'Note: This plugin cannot be deactivated or deleted until the plugins that require it are deactivated or deleted.' );
 
 		$comma       = wp_get_list_item_separator();
 		$required_by = sprintf(
@@ -1675,9 +1564,9 @@ class WP_Plugins_List_Table extends WP_List_Table {
 		);
 
 		printf(
-			'<div class="required-by"><p>%1$s</p>%2$s</div>',
+			'<div class="required-by"><p>%1$s</p><p>%2$s</p></div>',
 			$required_by,
-			$dependency_notice
+			$dependency_note
 		);
 	}
 

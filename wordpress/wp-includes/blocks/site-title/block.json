@@ -15,6 +15,9 @@
 			"type": "array",
 			"default": [ 0, 1, 2, 3, 4, 5, 6 ]
 		},
+		"textAlign": {
+			"type": "string"
+		},
 		"isLink": {
 			"type": "boolean",
 			"default": true,
@@ -33,11 +36,6 @@
 		"anchor": true,
 		"align": [ "wide", "full" ],
 		"html": false,
-		"background": {
-			"backgroundImage": true,
-			"backgroundSize": true,
-			"gradient": true
-		},
 		"color": {
 			"gradients": true,
 			"link": true,
@@ -46,10 +44,6 @@
 				"text": true,
 				"link": true
 			}
-		},
-		"dimensions": {
-			"minHeight": true,
-			"minWidth": true
 		},
 		"spacing": {
 			"padding": true,
@@ -62,7 +56,6 @@
 		"typography": {
 			"fontSize": true,
 			"lineHeight": true,
-			"textAlign": true,
 			"__experimentalFontFamily": true,
 			"__experimentalTextTransform": true,
 			"__experimentalTextDecoration": true,
@@ -70,7 +63,6 @@
 			"__experimentalFontWeight": true,
 			"__experimentalLetterSpacing": true,
 			"__experimentalWritingMode": true,
-			"fitText": true,
 			"__experimentalDefaultControls": {
 				"fontSize": true
 			}
@@ -83,8 +75,7 @@
 			"color": true,
 			"width": true,
 			"style": true
-		},
-		"shadow": true
+		}
 	},
 	"editorStyle": "wp-block-site-title-editor",
 	"style": "wp-block-site-title"

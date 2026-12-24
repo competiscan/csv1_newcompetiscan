@@ -68,12 +68,6 @@
  * Focus styles.
  */
 /**
- * Standard focus rings for the WordPress Design System.
- *
- * Apply `outset-ring__focus` inside the relevant pseudo-class at the call site,
- * e.g. `&:focus { @include outset-ring__focus(); }`.
- */
-/**
  * Applies editor left position to the selector passed as argument
  */
 /**
@@ -98,21 +92,6 @@
   --wp-block-synced-color--rgb: 122, 0, 223;
   --wp-bound-block-color: var(--wp-block-synced-color);
   --wp-editor-canvas-background: #ddd;
-  --wp-admin-theme-color: #3858e9;
-  --wp-admin-theme-color--rgb: 56, 88, 233;
-  --wp-admin-theme-color-darker-10: rgb(33.0384615385, 68.7307692308, 230.4615384615);
-  --wp-admin-theme-color-darker-10--rgb: 33.0384615385, 68.7307692308, 230.4615384615;
-  --wp-admin-theme-color-darker-20: rgb(23.6923076923, 58.1538461538, 214.3076923077);
-  --wp-admin-theme-color-darker-20--rgb: 23.6923076923, 58.1538461538, 214.3076923077;
-  --wp-admin-border-width-focus: 2px;
-}
-@media (min-resolution: 192dpi) {
-  :root {
-    --wp-admin-border-width-focus: 1.5px;
-  }
-}
-
-body.admin-color-fresh {
   --wp-admin-theme-color: #007cba;
   --wp-admin-theme-color--rgb: 0, 124, 186;
   --wp-admin-theme-color-darker-10: rgb(0, 107, 160.5);
@@ -122,13 +101,16 @@ body.admin-color-fresh {
   --wp-admin-border-width-focus: 2px;
 }
 @media (min-resolution: 192dpi) {
-  body.admin-color-fresh {
+  :root {
     --wp-admin-border-width-focus: 1.5px;
   }
 }
 
 .commands-command-menu {
+  border-radius: 4px;
+  width: calc(100% - 32px);
   margin: auto;
+  max-width: 400px;
   position: relative;
   top: calc(5% + 64px);
 }
@@ -177,7 +159,7 @@ body.admin-color-fresh {
 .commands-command-menu__container [cmdk-input] {
   border: none;
   width: 100%;
-  padding: 12px 4px;
+  padding: 16px 4px;
   outline: none;
   color: #1e1e1e;
   margin: 0;
@@ -193,12 +175,19 @@ body.admin-color-fresh {
   outline: none;
 }
 .commands-command-menu__container [cmdk-item] {
-  cursor: var(--wpds-cursor-control, pointer);
+  border-radius: 2px;
+  cursor: pointer;
   display: flex;
   align-items: center;
-  padding: 4px 0;
   color: #1e1e1e;
   font-size: 13px;
+}
+.commands-command-menu__container [cmdk-item][aria-selected=true], .commands-command-menu__container [cmdk-item]:active {
+  background: var(--wp-admin-theme-color);
+  color: #fff;
+}
+.commands-command-menu__container [cmdk-item][aria-selected=true] svg, .commands-command-menu__container [cmdk-item]:active svg {
+  fill: #fff;
 }
 .commands-command-menu__container [cmdk-item][aria-disabled=true] {
   color: #949494;
@@ -208,27 +197,16 @@ body.admin-color-fresh {
   fill: #1e1e1e;
 }
 .commands-command-menu__container [cmdk-item] > div {
-  border-radius: 2px;
-  min-height: 32px;
+  min-height: 40px;
   padding: 4px;
   padding-right: 40px;
   padding-left: 16px;
 }
-.commands-command-menu__container [cmdk-item][aria-selected=true] > div, .commands-command-menu__container [cmdk-item]:active > div {
-  background: var(--wp-admin-theme-color);
-  color: #fff;
-}
-.commands-command-menu__container [cmdk-item][aria-selected=true] > div svg, .commands-command-menu__container [cmdk-item]:active > div svg {
-  fill: #fff;
-}
 .commands-command-menu__container [cmdk-item] > .has-icon {
   padding-right: 8px;
 }
-.commands-command-menu__container [cmdk-group]:has([cmdk-group-items]:empty) {
-  display: none;
-}
 .commands-command-menu__container [cmdk-root] > [cmdk-list] {
-  max-height: min(328px, 70vh - 48px);
+  max-height: 368px;
   overflow: auto;
   scroll-padding-top: 8px;
   scroll-padding-bottom: 8px;
@@ -236,17 +214,14 @@ body.admin-color-fresh {
 .commands-command-menu__container [cmdk-root] > [cmdk-list]:has([cmdk-group-items]:not(:empty)), .commands-command-menu__container [cmdk-root] > [cmdk-list]:has([cmdk-empty]) {
   border-top: 1px solid #ddd;
 }
-.commands-command-menu__container [cmdk-root] > [cmdk-list] [cmdk-list-sizer] > [cmdk-group] > [cmdk-group-items]:not(:empty) {
-  padding: 0 8px 4px;
+.commands-command-menu__container [cmdk-root] > [cmdk-list]:has([cmdk-group-items]:not(:empty)) {
+  padding-top: 8px;
 }
-.commands-command-menu__container [cmdk-root] > [cmdk-list] [cmdk-group-heading] {
-  margin-top: 8px;
-  padding: 8px 16px;
-  line-height: 16px;
-  font-size: 11px;
-  font-weight: var(--wpds-typography-font-weight-emphasis, 600);
-  text-transform: uppercase;
-  color: #1e1e1e;
+.commands-command-menu__container [cmdk-root] > [cmdk-list] [cmdk-list-sizer] > [cmdk-group]:last-child [cmdk-group-items]:not(:empty) {
+  padding-bottom: 8px;
+}
+.commands-command-menu__container [cmdk-root] > [cmdk-list] [cmdk-list-sizer] > [cmdk-group] > [cmdk-group-items]:not(:empty) {
+  padding: 0 8px;
 }
 .commands-command-menu__container [cmdk-empty] {
   display: flex;
@@ -288,5 +263,5 @@ body.admin-color-fresh {
 .commands-command-menu__item mark {
   color: inherit;
   background: unset;
-  font-weight: var(--wpds-typography-font-weight-emphasis, 600);
+  font-weight: 600;
 }

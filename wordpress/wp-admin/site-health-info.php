@@ -6,9 +6,8 @@
  * @subpackage Administration
  */
 
-// Don't load directly.
 if ( ! defined( 'ABSPATH' ) ) {
-	exit;
+	die();
 }
 
 if ( ! class_exists( 'WP_Debug_Data' ) ) {

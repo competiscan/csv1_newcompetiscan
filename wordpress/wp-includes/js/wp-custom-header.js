@@ -19,7 +19,7 @@
 	 * Trigger an event.
 	 *
 	 * @param {Element} target HTML element to dispatch the event on.
-	 * @param {string}  name   Event name.
+	 * @param {string} name Event name.
 	 */
 	function trigger( target, name ) {
 		var evt;
@@ -76,7 +76,7 @@
 		 *
 		 * Themes and plugins can override this method to change the criteria.
 		 *
-		 * @return {boolean} True if the environment supports video, false otherwise.
+		 * @return {boolean}
 		 */
 		supportsVideo: function() {
 			// Don't load video on small screens. @todo Consider bandwidth and other factors.
@@ -163,7 +163,7 @@
 		 * Whether the video is paused.
 		 *
 		 * @abstract
-		 * @return {boolean} True if the video is paused, false otherwise.
+		 * @return {boolean}
 		 */
 		isPaused: function() {},
 
@@ -217,7 +217,8 @@
 		 * Whether the handler can process a video.
 		 *
 		 * @abstract
-		 * @return {boolean} True if the handler can process a video, false otherwise. Default is false.
+		 * @param {Object} settings Video settings.
+		 * @return {boolean}
 		 */
 		test: function() {
 			return false;
@@ -239,16 +240,11 @@
 	 * @memberOf wp
 	 *
 	 * @param {Object} protoProps Properties to apply to the prototype.
-	 * @return {Function} Custom handler constructor.
+	 * @return CustomHandler The subclass.
 	 */
 	BaseHandler.extend = function( protoProps ) {
 		var prop;
 
-		/**
-		 * Creates a custom handler instance.
-		 *
-		 * @return {CustomHandler} A custom handler instance, when called with new.
-		 */
 		function CustomHandler() {
 			var result = BaseHandler.apply( this, arguments );
 			return result;
@@ -276,7 +272,7 @@
 		 * Whether the native handler supports a video.
 		 *
 		 * @param {Object} settings Video settings.
-		 * @return {boolean} True if the native handler supports a video, false otherwise.
+		 * @return {boolean}
 		 */
 		test: function( settings ) {
 			var video = document.createElement( 'video' );
@@ -318,7 +314,7 @@
 		/**
 		 * Whether the video is paused.
 		 *
-		 * @return {boolean} True if the video is paused, false otherwise.
+		 * @return {boolean}
 		 */
 		isPaused: function() {
 			return this.video.paused;
@@ -351,7 +347,7 @@
 		 * Whether the handler supports a video.
 		 *
 		 * @param {Object} settings Video settings.
-		 * @return {boolean} True if the handler supports a video, false otherwise.
+		 * @return {boolean}
 		 */
 		test: function( settings ) {
 			return 'video/x-youtube' === settings.mimeType;
@@ -427,7 +423,7 @@
 		/**
 		 * Whether the video is paused.
 		 *
-		 * @return {boolean} True if the video is paused, false otherwise.
+		 * @return {boolean}
 		 */
 		isPaused: function() {
 			return YT.PlayerState.PAUSED === this.player.getPlayerState();

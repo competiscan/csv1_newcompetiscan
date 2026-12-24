@@ -30,7 +30,7 @@ jQuery( function($) {
 			$(this).attr( 'aria-selected', 'true' ).removeAttr( 'tabindex' );
 			$(this).parent().addClass('tabs').siblings('li').removeClass('tabs');
 			$('.tabs-panel').hide();
-			$( document ).find( t ).show();
+			$(t).show();
 			if ( '#categories-all' == t ) {
 				deleteUserSetting('cats');
 			} else {

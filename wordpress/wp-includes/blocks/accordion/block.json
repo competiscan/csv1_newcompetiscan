@@ -13,17 +13,13 @@
 		"background": {
 			"backgroundImage": true,
 			"backgroundSize": true,
-			"gradient": true,
 			"__experimentalDefaultControls": {
 				"backgroundImage": true
 			}
 		},
 		"color": {
 			"background": true,
-			"gradients": true,
-			"link": true,
-			"heading": true,
-			"button": true
+			"gradients": true
 		},
 		"__experimentalBorder": {
 			"color": true,

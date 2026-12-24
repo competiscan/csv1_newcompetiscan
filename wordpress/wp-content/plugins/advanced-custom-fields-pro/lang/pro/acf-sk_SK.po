@@ -299,6 +299,8 @@ msgstr "Pridať riadok"
 #: pro/fields/class-acf-field-flexible-content.php:76,
 #: pro/fields/class-acf-field-flexible-content.php:943,
 #: pro/fields/class-acf-field-flexible-content.php:1022
+#, fuzzy
+#| msgid "layout"
 msgid "layout"
 msgid_plural "layouts"
 msgstr[0] "rozloženie"
@@ -374,6 +376,8 @@ msgid "Add New Layout"
 msgstr "Pridať nové rozloženie"
 
 #: pro/fields/class-acf-field-flexible-content.php:564
+#, fuzzy
+#| msgid "Add layout"
 msgid "Add Layout"
 msgstr "Pridať rozloženie"
 
@@ -604,6 +608,9 @@ msgid "Preview Size"
 msgstr "Veľkosť náhľadu "
 
 #: pro/fields/class-acf-field-gallery.php:844
+#, fuzzy
+#| msgid "%s requires at least %s selection"
+#| msgid_plural "%s requires at least %s selections"
 msgid "%1$s requires at least %2$s selection"
 msgid_plural "%1$s requires at least %2$s selections"
 msgstr[0] "%s vyžaduje výber najmenej %s"
@@ -698,6 +705,8 @@ msgid "Add row"
 msgstr "Pridať riadok"
 
 #: pro/fields/class-acf-repeater-table.php:403
+#, fuzzy
+#| msgid "Duplicate"
 msgid "Duplicate row"
 msgstr "Duplikovať "
 
@@ -837,6 +846,8 @@ msgid "Check For Updates"
 msgstr ""
 
 #: pro/admin/views/html-settings-updates.php:121
+#, fuzzy
+#| msgid "Please enter your license key above to unlock updates"
 msgid "Enter your license key to unlock updates"
 msgstr "Pre odblokovanie aktualizácii, prosím zadajte váš licenčný kľúč"
 

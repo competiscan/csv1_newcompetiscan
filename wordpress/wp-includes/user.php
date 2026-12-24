@@ -728,7 +728,7 @@ function get_current_user_id() {
 		return 0;
 	}
 	$user = wp_get_current_user();
-	return (int) $user->ID;
+	return (int) ( $user->ID ?? 0 );
 }
 
 /**
@@ -749,8 +749,6 @@ function get_current_user_id() {
  * @param int    $user       Optional. User ID.
  * @param string $deprecated Use get_option() to check for an option in the options table.
  * @return mixed User option value on success, false on failure.
- *
- * @phpstan-param '' $deprecated
  */
 function get_user_option( $option, $user = 0, $deprecated = '' ) {
 	global $wpdb;
@@ -855,9 +853,8 @@ function delete_user_option( $user_id, $option_name, $is_global = false ) {
  * @since 6.7.0
  *
  * @param int $user_id User ID.
- * @return WP_User|false WP_User object on success, false on failure.
  *
- * @phpstan-return ( $user_id is int<min, 0> ? false : WP_User|false )
+ * @return WP_User|false WP_User object on success, false on failure.
  */
 function get_user( $user_id ) {
 	return get_user_by( 'id', $user_id );
@@ -873,14 +870,6 @@ function get_user( $user_id ) {
  * @param array $args Optional. Arguments to retrieve users. See WP_User_Query::prepare_query()
  *                    for more information on accepted arguments.
  * @return array List of users.
- *
- * @phpstan-return (
- *     $args is array{ fields: 'all'|'all_with_meta', ... } ? array<int, WP_User> : (
- *         $args is array{ fields: 'ID'|'id', ... } ? list<decimal-int-string> : (
- *             $args is array{ fields: non-empty-string|non-empty-array<array-key, string>, ... } ? array<int, mixed> : array<int, WP_User>
- *         )
- *     )
- * )
  */
 function get_users( $args = array() ) {
 
@@ -919,12 +908,7 @@ function get_users( $args = array() ) {
  *     @type string $exclude       An array, comma-, or space-separated list of user IDs to exclude. Default empty.
  *     @type string $include       An array, comma-, or space-separated list of user IDs to include. Default empty.
  * }
- * @return string|void The output if 'echo' is false, nothing otherwise.
- * @phpstan-return (
- *     $args is array{ echo: false|0|''|'0', ... }
- *         ? string
- *         : ( $args is ''|'0'|array ? void : string|null )
- * )
+ * @return string|null The output if echo is false. Otherwise null.
  */
 function wp_list_users( $args = array() ) {
 	$defaults = array(
@@ -1030,7 +1014,6 @@ function wp_list_users( $args = array() ) {
 	if ( ! $parsed_args['echo'] ) {
 		return $return;
 	}
-
 	echo $return;
 }
 
@@ -1169,7 +1152,6 @@ function get_blogs_of_user( $user_id, $all = false ) {
  * Finds out whether a user is a member of a given blog.
  *
  * @since MU (3.0.0)
- * @since 7.1.0 Introduced the {@see 'is_user_member_of_blog'} filter.
  *
  * @global wpdb $wpdb WordPress database abstraction object.
  *
@@ -1219,24 +1201,9 @@ function is_user_member_of_blog( $user_id = 0, $blog_id = 0 ) {
 	} else {
 		$capabilities_key = $wpdb->base_prefix . $blog_id . '_capabilities';
 	}
+	$has_cap = get_user_meta( $user_id, $capabilities_key, true );
 
-	$has_cap   = get_user_meta( $user_id, $capabilities_key, true );
-	$is_member = is_array( $has_cap );
-
-	/**
-	 * Filters whether the user is a member of a given blog.
-	 *
-	 * This filter only runs when the user and blog have both been resolved
-	 * to valid records on a multisite installation; it is not invoked for
-	 * logged-out requests, unknown users, or archived/spammed/deleted sites.
-	 *
-	 * @since 7.1.0
-	 *
-	 * @param bool $is_member Whether the user is a member of the blog.
-	 * @param int  $user_id   The user ID being checked.
-	 * @param int  $blog_id   The blog ID being checked.
-	 */
-	return (bool) apply_filters( 'is_user_member_of_blog', $is_member, $user_id, $blog_id );
+	return is_array( $has_cap );
 }
 
 /**
@@ -1282,8 +1249,6 @@ function add_user_meta( $user_id, $meta_key, $meta_value, $unique = false ) {
  *                           rows will only be removed that match the value.
  *                           Must be serializable if non-scalar. Default empty.
  * @return bool True on success, false on failure.
- *
- * @phpstan-param positive-int $user_id
  */
 function delete_user_meta( $user_id, $meta_key, $meta_value = '' ) {
 	return delete_metadata( 'user', $user_id, $meta_key, $meta_value );
@@ -1312,18 +1277,6 @@ function delete_user_meta( $user_id, $meta_key, $meta_value = '' ) {
  *               - true values are returned as '1'
  *               - numbers (both integer and float) are returned as strings
  *               Arrays and objects retain their original type.
- *               These conversions apply to stored values. A default value registered
- *               with {@see register_meta()} is never stored, so it is returned with
- *               the type it was registered with, which may be an integer, float, or
- *               boolean.
- *
- * @phpstan-return (
- *     $key is ''|'0'
- *         ? array<array-key, list<string>>|false
- *         : ( $single is true
- *             ? mixed
- *             : list<mixed>|false )
- * )
  */
 function get_user_meta( $user_id, $key = '', $single = false ) {
 	return get_metadata( 'user', $user_id, $key, $single );
@@ -2276,7 +2229,6 @@ function wp_insert_user( $userdata ) {
 				'description',
 				'rich_editing',
 				'syntax_highlighting',
-				'infinite_scrolling',
 				'comment_shortcuts',
 				'admin_color',
 				'use_ssl',
@@ -2428,7 +2380,7 @@ function wp_insert_user( $userdata ) {
 	 * check if current email and new email are the same, and check `email_exists`
 	 * accordingly.
 	 */
-	if ( ( ! $update || 0 !== strcasecmp( $user_email, $old_user_data->user_email ) )
+	if ( ( ! $update || ( ! empty( $old_user_data ) && 0 !== strcasecmp( $user_email, $old_user_data->user_email ) ) )
 		&& ! defined( 'WP_IMPORTING' )
 		&& email_exists( $user_email )
 	) {
@@ -2541,8 +2493,6 @@ function wp_insert_user( $userdata ) {
 
 	$meta['syntax_highlighting'] = empty( $userdata['syntax_highlighting'] ) ? 'true' : $userdata['syntax_highlighting'];
 
-	$meta['infinite_scrolling'] = empty( $userdata['infinite_scrolling'] ) ? 'true' : $userdata['infinite_scrolling'];
-
 	$meta['comment_shortcuts'] = empty( $userdata['comment_shortcuts'] ) || 'false' === $userdata['comment_shortcuts'] ? 'false' : 'true';
 
 	$admin_color         = empty( $userdata['admin_color'] ) ? 'modern' : $userdata['admin_color'];
@@ -2624,7 +2574,7 @@ function wp_insert_user( $userdata ) {
 	 * @since 4.4.0
 	 * @since 5.8.0 The `$userdata` parameter was added.
 	 *
-	 * @param array   $meta {
+	 * @param array $meta {
 	 *     Default meta values and keys for the user.
 	 *
 	 *     @type string   $nickname             The user's nickname. Default is the user's username.
@@ -3053,7 +3003,7 @@ function wp_create_user(
  * @return string[] List of user keys to be populated in wp_update_user().
  */
 function _get_additional_user_keys( $user ) {
-	$keys = array( 'first_name', 'last_name', 'nickname', 'description', 'rich_editing', 'syntax_highlighting', 'infinite_scrolling', 'comment_shortcuts', 'admin_color', 'use_ssl', 'show_admin_bar_front', 'locale' );
+	$keys = array( 'first_name', 'last_name', 'nickname', 'description', 'rich_editing', 'syntax_highlighting', 'comment_shortcuts', 'admin_color', 'use_ssl', 'show_admin_bar_front', 'locale' );
 	return array_merge( $keys, array_keys( wp_get_user_contact_methods( $user ) ) );
 }
 
@@ -3421,7 +3371,7 @@ function retrieve_password( $user_login = '' ) {
 	 * end in a period. To avoid the ambiguity, ensure that the login is not the last query
 	 * arg in the URL. If moving it to the end, a trailing period will need to be escaped.
 	 *
-	 * @link https://core.trac.wordpress.org/ticket/42957
+	 * @see https://core.trac.wordpress.org/tickets/42957
 	 */
 	$message .= network_site_url( 'wp-login.php?login=' . rawurlencode( $user_login ) . "&key=$key&action=rp", 'login' ) . '&wp_lang=' . $locale . "\r\n\r\n";
 
@@ -3487,7 +3437,7 @@ function retrieve_password( $user_login = '' ) {
 	 *
 	 * @since 6.0.0
 	 *
-	 * @param array   $defaults {
+	 * @param array $defaults {
 	 *     The default notification email arguments. Used to build wp_mail().
 	 *
 	 *     @type string $to      The intended recipient - user email address.
@@ -3891,9 +3841,9 @@ function _wp_get_current_user() {
  * @since 4.9.0 This function was moved from wp-admin/includes/ms.php so it's no longer Multisite specific.
  * @since 7.0.3 Added the `$user_id` parameter, which is sent with the `personal_options_update` action.
  *
- * @global WP_Error $errors WP_Error object.
- *
  * @param int $user_id Optional. The ID of the user whose email is being changed. Defaults to `$_POST['user_id']` if set, otherwise 0.
+ *
+ * @global WP_Error $errors WP_Error object.
  */
 function send_confirmation_on_profile_email( $user_id = 0 ) {
 	global $errors;
@@ -4011,29 +3961,19 @@ All at ###SITENAME###
  *
  * @since 3.0.0
  * @since 4.9.0 This function was moved from wp-admin/includes/ms.php so it's no longer Multisite specific.
- * @since 7.2.0 The notice is displayed whenever an email change is pending, not only after updating
- *              the profile, and includes a link to cancel the request. The function is no longer
- *              hooked to the `admin_notices`, `user_admin_notices`, and `network_admin_notices`
- *              actions, and is instead called directly from wp-admin/user-edit.php.
  *
  * @global string $pagenow The filename of the current screen.
  */
 function new_user_email_admin_notice() {
 	global $pagenow;
 
-	if ( 'profile.php' === $pagenow ) {
-		$current_user_id = get_current_user_id();
-		$email           = get_user_meta( $current_user_id, '_new_email', true );
+	if ( 'profile.php' === $pagenow && isset( $_GET['updated'] ) ) {
+		$email = get_user_meta( get_current_user_id(), '_new_email', true );
 		if ( $email ) {
 			$message = sprintf(
 				/* translators: %s: New email address. */
 				__( 'Your email address has not been updated yet. Please check your inbox at %s for a confirmation email.' ),
 				'<code>' . esc_html( $email['newemail'] ) . '</code>'
-			);
-			$message .= sprintf(
-				' <a href="%1$s">%2$s</a>',
-				esc_url( wp_nonce_url( self_admin_url( 'profile.php?dismiss=' . $current_user_id . '_new_email' ), 'dismiss-' . $current_user_id . '_new_email' ) ),
-				_x( 'Cancel request', 'user email change' )
 			);
 			wp_admin_notice( $message, array( 'type' => 'info' ) );
 		}
@@ -4326,7 +4266,6 @@ function _wp_privacy_send_request_confirmation_notification( $request_id ) {
 		return;
 	}
 
-	$manage_url = '';
 	if ( 'export_personal_data' === $request->action_name ) {
 		$manage_url = admin_url( 'export-personal-data.php' );
 	} elseif ( 'remove_personal_data' === $request->action_name ) {
@@ -5127,17 +5066,12 @@ function wp_validate_user_request_key(
 	#[\SensitiveParameter]
 	$key
 ) {
-	$request_id = absint( $request_id );
-	$request    = wp_get_user_request( $request_id );
-
-	if ( ! $request ) {
-		return new WP_Error( 'invalid_request', __( 'Invalid personal data request.' ) );
-	}
-
+	$request_id       = absint( $request_id );
+	$request          = wp_get_user_request( $request_id );
 	$saved_key        = $request->confirm_key;
 	$key_request_time = $request->modified_timestamp;
 
-	if ( ! $saved_key || ! $key_request_time ) {
+	if ( ! $request || ! $saved_key || ! $key_request_time ) {
 		return new WP_Error( 'invalid_request', __( 'Invalid personal data request.' ) );
 	}
 
@@ -5173,7 +5107,7 @@ function wp_validate_user_request_key(
 /**
  * Returns the user request object for the specified request ID.
  *
- * @since 5.4.0
+ * @since 4.9.6
  *
  * @param int $request_id The ID of the user request.
  * @return WP_User_Request|false
@@ -5341,9 +5275,8 @@ function wp_is_password_reset_allowed_for_user( $user ) {
 	 *
 	 * @since 2.7.0
 	 *
-	 * @param bool|WP_Error $allow   Whether to allow the password to be reset, or a WP_Error to explain
-	 *                               why it is not allowed. Default true.
-	 * @param int           $user_id The ID of the user attempting to reset a password.
+	 * @param bool $allow   Whether to allow the password to be reset. Default true.
+	 * @param int  $user_id The ID of the user attempting to reset a password.
 	 */
 	return apply_filters( 'allow_password_reset', $allow, $user->ID );
 }

@@ -155,9 +155,7 @@ class rsssl_firewall_manager {
 			return;
 		}
 
-		if ( ! $this->update_firewall( $this->rules ) ) {
-			return;
-		}
+		$this->update_firewall( $this->rules );
 
 		$this->include_prepend_file_in_wp_config();
 		$should_queue_root_htaccess_sync = $maybe_queue_root_htaccess_update
@@ -280,12 +278,12 @@ class rsssl_firewall_manager {
 	 *
 	 * @param string $rules //rules to add to the firewall.
 	 *
-	 * @return bool Whether the firewall file is readable after the update.
+	 * @return void
 	 */
-	public function update_firewall( string $rules ): bool
+	public function update_firewall( string $rules ): void
 	{
 		if ( ! rsssl_admin_logged_in() ) {
-			return false;
+			return;
 		}
 
 		$contents  = '<?php' . "\n";
@@ -317,8 +315,6 @@ class rsssl_firewall_manager {
 		$contents .= "//RULES START\n" . $rules;
 
 		$this->put_contents( $this->file, $contents );
-
-		return $this->is_readable( $this->file );
 	}
 
 	/**
@@ -779,7 +775,7 @@ PHP;
 			'output'            => array(
 				'wpconfig-notwritable'         => array(
 					'title'       => __( 'Firewall', 'really-simple-ssl' ),
-					'msg'         => __( 'A firewall rule was enabled, but the wp-config.php is not writable.', 'really-simple-ssl' ) . ' ' . __( 'Please set the wp-config.php to writable until the rule has been written', 'really-simple-ssl' ),
+					'msg'         => __( 'A firewall rule was enabled, but the wp-config.php is not writable.', 'really-simple-ssl' ) . ' ' . __( 'Please set the wp-config.php to writable until the rule has been written.', 'really-simple-ssl' ),
 					'icon'        => 'open',
 					'dismissible' => true,
 				),
@@ -801,7 +797,7 @@ PHP;
 			'output'            => array(
 				'true' => array(
 					'title'       => __( 'Firewall', 'really-simple-ssl' ),
-					'msg'         => __( 'A firewall rule was enabled, but the firewall does not seem to get loaded correctly.', 'really-simple-ssl' ) . ' ' . __( 'Please check if the advanced-headers.php file is included in the wp-config.php, and exists in the wp-content folder', 'really-simple-ssl' ),
+					'msg'         => __( 'A firewall rule was enabled, but the firewall does not seem to get loaded correctly.', 'really-simple-ssl' ) . ' ' . __( 'Please check if the advanced-headers.php file is included in the wp-config.php, and exists in the wp-content folder.', 'really-simple-ssl' ),
 					'icon'        => 'open',
 					'dismissible' => true,
 				),

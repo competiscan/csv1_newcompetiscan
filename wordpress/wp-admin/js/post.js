@@ -14,11 +14,6 @@ window.makeSlugeditClickable = window.editPermalink = function(){};
 // Make sure the wp object exists.
 window.wp = window.wp || {};
 
-/**
- * Handles the dynamic functionality needed on post and term pages.
- *
- * @param {JQueryStatic} $ The jQuery object.
- */
 ( function( $ ) {
 	var titleHasFocus = false,
 		__ = wp.i18n.__;
@@ -40,13 +35,13 @@ window.wp = window.wp || {};
 		 * @memberof commentsBox
 		 *
 		 * @param {number} total Total number of comments for this post.
-		 * @param {number} num   Optional. Number of comments to fetch, defaults to 10.
+		 * @param {number} num   Optional. Number of comments to fetch, defaults to 20.
 		 * @return {boolean} Always returns false.
 		 */
 		get : function(total, num) {
 			var st = this.st, data;
 			if ( ! num )
-				num = 10;
+				num = 20;
 
 			this.st += num;
 			this.total = total;
@@ -102,7 +97,7 @@ window.wp = window.wp || {};
 		 * @param {number} total Total number of comments to load.
 		 */
 		load: function(total){
-			this.st = jQuery('#the-comment-list tr[id^="comment-"]:visible').length;
+			this.st = jQuery('#the-comment-list tr.comment:visible').length;
 			this.get(total);
 		}
 	};
@@ -258,9 +253,7 @@ window.wp = window.wp || {};
 }(jQuery));
 
 /**
- * Handles the Heartbeat refresh nonces.
- *
- * @param {JQueryStatic} $ The jQuery object.
+ * Heartbeat refresh nonces.
  */
 (function($) {
 	var check, timeout;
@@ -306,9 +299,7 @@ window.wp = window.wp || {};
 }(jQuery));
 
 /**
- * Handles all post and postbox controls and functionality.
- *
- * @param {JQueryStatic} $ The jQuery object.
+ * All post and postbox controls and functionality.
  */
 jQuery( function($) {
 	var stamp, visibility, $submitButtons, updateVisibility, updateText,
@@ -586,7 +577,7 @@ jQuery( function($) {
 				$(this).attr( 'aria-selected', 'true' ).removeAttr( 'tabindex' );
 				$(this).parent().addClass('tabs').siblings('li').removeClass('tabs');
 				$('#' + taxonomy + '-tabs').siblings('.tabs-panel').hide();
-				$( document ).find( t ).show();
+				$(t).show();
 				if ( '#' + taxonomy + '-all' == t ) {
 					deleteUserSetting( settingName );
 				} else {
@@ -629,11 +620,11 @@ jQuery( function($) {
 		});
 
 		/**
-		 * Disables the submit button before adding a new taxonomy.
+		 * Before adding a new taxonomy, disable submit button.
 		 *
 		 * @param {Object} s Taxonomy object which will be added.
 		 *
-		 * @return {Object} Taxonomy object with additional data to be sent to the server.
+		 * @return {Object}
 		 */
 		catAddBefore = function( s ) {
 			if ( !$('#new'+taxonomy).val() ) {
@@ -1330,10 +1321,7 @@ jQuery( function($) {
 } );
 
 /**
- * Handles the TinyMCE word count display.
- *
- * @param {JQueryStatic}         $       The jQuery object.
- * @param {wp.utils.WordCounter} counter The WordCounter object.
+ * TinyMCE word count display
  */
 ( function( $, counter ) {
 	$( function() {

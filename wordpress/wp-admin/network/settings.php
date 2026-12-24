@@ -24,18 +24,12 @@ $parent_file = 'settings.php';
 // Handle network admin email change requests.
 if ( ! empty( $_GET['network_admin_hash'] ) ) {
 	$new_admin_details = get_site_option( 'network_admin_hash' );
-	$redirect          = add_query_arg( array( 'updated' => 'false' ), 'settings.php' );
+	$redirect          = 'settings.php?updated=false';
 	if ( is_array( $new_admin_details ) && hash_equals( $new_admin_details['hash'], $_GET['network_admin_hash'] ) && ! empty( $new_admin_details['newemail'] ) ) {
 		update_site_option( 'admin_email', $new_admin_details['newemail'] );
 		delete_site_option( 'network_admin_hash' );
 		delete_site_option( 'new_admin_email' );
-		$redirect = add_query_arg(
-			array(
-				'updated'                     => 'true',
-				'network_admin_email_updated' => 'true',
-			),
-			'settings.php'
-		);
+		$redirect = 'settings.php?updated=true';
 	}
 	wp_redirect( network_admin_url( $redirect ) );
 	exit;
@@ -43,7 +37,7 @@ if ( ! empty( $_GET['network_admin_hash'] ) ) {
 	check_admin_referer( 'dismiss_new_network_admin_email' );
 	delete_site_option( 'network_admin_hash' );
 	delete_site_option( 'new_admin_email' );
-	wp_redirect( network_admin_url( 'settings.php' ) );
+	wp_redirect( network_admin_url( 'settings.php?updated=true' ) );
 	exit;
 }
 
@@ -143,9 +137,9 @@ if ( $_POST ) {
 
 require_once ABSPATH . 'wp-admin/admin-header.php';
 
-if ( isset( $_GET['updated'] ) && 'true' === $_GET['updated'] && ! isset( $_GET['network_admin_email_updated'] ) ) {
+if ( isset( $_GET['updated'] ) ) {
 	wp_admin_notice(
-		'<strong>' . __( 'Settings saved.' ) . '</strong>',
+		__( 'Settings saved.' ),
 		array(
 			'type'        => 'success',
 			'dismissible' => true,
@@ -153,44 +147,13 @@ if ( isset( $_GET['updated'] ) && 'true' === $_GET['updated'] && ! isset( $_GET[
 		)
 	);
 }
-
-$new_network_admin_email         = get_site_option( 'new_admin_email' );
-$pending_new_network_admin_email = $new_network_admin_email && get_site_option( 'admin_email' ) !== $new_network_admin_email;
 ?>
 
 <div class="wrap">
 	<h1><?php echo esc_html( $title ); ?></h1>
-	<?php
-	if ( isset( $_GET['network_admin_email_updated'] ) ) {
-		$message = '<strong>' . __( 'Network admin email updated.' ) . '</strong>';
-		wp_admin_notice(
-			$message,
-			array(
-				'dismissible' => true,
-				'type'        => 'success',
-			)
-		);
-	}
-
-	$pending_network_admin_email_cancel_request_link = sprintf(
-		' <a href="%1$s">%2$s</a>',
-		esc_url( wp_nonce_url( network_admin_url( 'settings.php?dismiss=new_network_admin_email' ), 'dismiss_new_network_admin_email' ) ),
-		_x( 'Cancel request', 'admin email change' )
-	);
-
-	if ( $pending_new_network_admin_email ) {
-		$message = sprintf(
-			/* translators: %s: New network admin email address. */
-			__( 'The network admin email address has not been updated yet. Please check the inbox at %s for a confirmation email.' ),
-			'<code>' . esc_html( $new_network_admin_email ) . '</code>'
-		);
-		$message .= $pending_network_admin_email_cancel_request_link;
-		wp_admin_notice( $message, array( 'type' => 'info' ) );
-	}
-	?>
 	<form method="post" action="settings.php" novalidate="novalidate">
 		<?php wp_nonce_field( 'siteoptions' ); ?>
-		<h2 id="wp-settings-section-operational-settings"><?php _e( 'Operational Settings' ); ?></h2>
+		<h2><?php _e( 'Operational Settings' ); ?></h2>
 		<table class="form-table" role="presentation">
 			<tr>
 				<th scope="row"><label for="site_name"><?php _e( 'Network Title' ); ?></label></th>
@@ -207,19 +170,24 @@ $pending_new_network_admin_email = $new_network_admin_email && get_site_option( 
 						<?php _e( 'This address is used for admin purposes. If you change this, an email will be sent to your new address to confirm it. <strong>The new address will not become active until confirmed.</strong>' ); ?>
 					</p>
 					<?php
-					if ( $pending_new_network_admin_email ) :
+					$new_admin_email = get_site_option( 'new_admin_email' );
+					if ( $new_admin_email && get_site_option( 'admin_email' ) !== $new_admin_email ) :
 						$notice_message = sprintf(
-							/* translators: %s: New network admin email address. */
+							/* translators: %s: New network admin email. */
 							__( 'There is a pending change of the network admin email to %s.' ),
-							'<code>' . esc_html( $new_network_admin_email ) . '</code>'
+							'<code>' . esc_html( $new_admin_email ) . '</code>'
 						);
 
-						$notice_message .= $pending_network_admin_email_cancel_request_link;
+						$notice_message .= sprintf(
+							' <a href="%1$s">%2$s</a>',
+							esc_url( wp_nonce_url( network_admin_url( 'settings.php?dismiss=new_network_admin_email' ), 'dismiss_new_network_admin_email' ) ),
+							__( 'Cancel' )
+						);
 
 						wp_admin_notice(
 							$notice_message,
 							array(
-								'type'               => 'info',
+								'type'               => 'warning',
 								'dismissible'        => true,
 								'additional_classes' => array( 'inline' ),
 							)
@@ -229,7 +197,7 @@ $pending_new_network_admin_email = $new_network_admin_email && get_site_option( 
 				</td>
 			</tr>
 		</table>
-		<h2 id="wp-settings-section-registration-settings"><?php _e( 'Registration Settings' ); ?></h2>
+		<h2><?php _e( 'Registration Settings' ); ?></h2>
 		<table class="form-table" role="presentation">
 			<?php $new_registrations_settings_title = __( 'Allow new registrations' ); ?>
 			<tr>
@@ -347,7 +315,7 @@ $pending_new_network_admin_email = $new_network_admin_email && get_site_option( 
 			</tr>
 
 		</table>
-		<h2 id="wp-settings-section-new-site-settings"><?php _e( 'New Site Settings' ); ?></h2>
+		<h2><?php _e( 'New Site Settings' ); ?></h2>
 		<table class="form-table" role="presentation">
 
 			<tr>
@@ -428,7 +396,7 @@ $pending_new_network_admin_email = $new_network_admin_email && get_site_option( 
 				</td>
 			</tr>
 		</table>
-		<h2 id="wp-settings-section-upload-settings"><?php _e( 'Upload Settings' ); ?></h2>
+		<h2><?php _e( 'Upload Settings' ); ?></h2>
 		<table class="form-table" role="presentation">
 			<tr>
 				<th scope="row"><?php _e( 'Site upload space' ); ?></th>
@@ -486,7 +454,7 @@ $pending_new_network_admin_email = $new_network_admin_email && get_site_option( 
 		$translations = wp_get_available_translations();
 		if ( ! empty( $languages ) || ! empty( $translations ) ) {
 			?>
-			<h2 id="wp-settings-section-language-settings"><?php _e( 'Language Settings' ); ?></h2>
+			<h2><?php _e( 'Language Settings' ); ?></h2>
 			<table class="form-table" role="presentation">
 				<tr>
 					<th><label for="WPLANG"><?php _e( 'Default Language' ); ?><span class="dashicons dashicons-translation" aria-hidden="true"></span></label></th>
@@ -536,7 +504,7 @@ $pending_new_network_admin_email = $new_network_admin_email && get_site_option( 
 
 		if ( $menu_items ) :
 			?>
-			<h2 id="wp-settings-section-menu-settings"><?php _e( 'Menu Settings' ); ?></h2>
+			<h2><?php _e( 'Menu Settings' ); ?></h2>
 			<table id="menu" class="form-table">
 				<?php $enable_administration_menus_title = __( 'Enable administration menus' ); ?>
 				<tr>

@@ -42,8 +42,6 @@ class Records extends \Hizzle\Noptin\Objects\People {
 		);
 
 		// State transition.
-		add_action( 'noptin_subscriber_created', array( $this, 'log_initial_activation' ), PHP_INT_MIN );
-		add_action( 'noptin_subscriber_transitions_persisted', array( $this, 'log_status_transition' ), 10, 2 );
 		foreach ( array_keys( $this->subscriber_states() ) as $state ) {
 			add_action( $state, array( $this, 'subscriber_state_changed' ), 11, 2 );
 		}
@@ -73,20 +71,6 @@ class Records extends \Hizzle\Noptin\Objects\People {
 		add_filter( 'hizzle_rest_noptin_subscribers_record_tabs', array( __CLASS__, 'filter_subscribers_collection_record_tabs' ), 1000 );
 
 		parent::__construct();
-	}
-
-	/**
-	 * Imports emit only the dedicated Imported event, not ordinary lifecycle events.
-	 *
-	 * @param string $trigger Trigger ID.
-	 * @param array  $args Event arguments.
-	 */
-	public function trigger( $trigger, $args ) {
-		if ( 'import' === ( $GLOBALS['noptin_subscribers_batch_action'] ?? null ) && 'noptin_subscribers_import_item' !== $trigger ) {
-			return;
-		}
-
-		parent::trigger( $trigger, $args );
 	}
 
 	private function subscriber_states() {
@@ -156,20 +140,19 @@ class Records extends \Hizzle\Noptin\Objects\People {
 		// Statuses.
 		foreach ( $this->subscriber_states() as $state => $label ) {
 			$triggers[ $state ] = array(
-				'forcePremium' => 'noptin_subscribers_import_item' !== $state,
-				'label'        => sprintf(
+				'label'       => sprintf(
 					'%s > %s',
 					$this->singular_label,
 					$label
 				),
-				'description'  => sprintf(
+				'description' => sprintf(
 					/* translators: %s: Object type label and new state */
 					__( 'When a %1$s is %2$s', 'newsletter-optin-box' ),
 					strtolower( $this->singular_label ),
 					'noptin_subscriber_saved' === $state ? __( 'created or updated', 'newsletter-optin-box' ) : strtolower( $label )
 				),
-				'subject'      => 'subscriber',
-				'featured'     => in_array(
+				'subject'     => 'subscriber',
+				'featured'    => in_array(
 					$state,
 					array(
 						'noptin_subscriber_status_set_to_pending',
@@ -421,7 +404,6 @@ class Records extends \Hizzle\Noptin\Objects\People {
 			// Anniversary.
 			array(
 				'noptin_subscriber_anniversary' => array(
-					'forcePremium'   => true,
 					'label'          => sprintf(
 						/* translators: %s: Object type label. */
 						__( '%s > Date Anniversary', 'newsletter-optin-box' ),
@@ -616,48 +598,6 @@ class Records extends \Hizzle\Noptin\Objects\People {
 	}
 
 	/**
-	 * Log initial activation before creation listeners can change the subscriber again.
-	 *
-	 * @param Subscriber $subscriber Newly persisted subscriber.
-	 */
-	public function log_initial_activation( $subscriber ) {
-		if ( $subscriber instanceof Subscriber && 'subscribed' === $subscriber->get_status() ) {
-			$this->log_lifecycle( $subscriber, 'subscriber_activated' );
-		}
-	}
-
-	/**
-	 * Record status writes in persistence order, including saves nested inside update callbacks.
-	 *
-	 * @param Subscriber $subscriber Persisted subscriber.
-	 * @param array      $transitions Transitions committed by this save.
-	 */
-	public function log_status_transition( $subscriber, $transitions ) {
-		$status = $transitions['status'] ?? null;
-		if ( ! $subscriber instanceof Subscriber || ! $status || '' === $status['from'] ) {
-			return;
-		}
-
-		// Creation is logged separately, and inactive-to-inactive changes do not affect growth.
-		if ( ( 'subscribed' === $status['from'] ) !== ( 'subscribed' === $status['to'] ) ) {
-			$this->log_lifecycle( $subscriber, 'subscribed' === $status['to'] ? 'subscriber_activated' : 'subscriber_deactivated' );
-		}
-	}
-
-	/**
-	 * Persist a global lifecycle event independently of automation/import suppression.
-	 *
-	 * @param Subscriber $subscriber Subscriber whose persisted status changed.
-	 * @param string     $activity Lifecycle activity name.
-	 */
-	private function log_lifecycle( $subscriber, $activity ) {
-		$result = \Hizzle\Noptin\Emails\Logs\Main::create( $activity, 0, $subscriber->get_email() );
-		if ( is_wp_error( $result ) ) {
-			noptin_error_log( $result->get_error_message() );
-		}
-	}
-
-	/**
 	 * Fired when a subscriber field changes.
 	 *
 	 * @param \Hizzle\Noptin\Subscribers\Subscriber $subscriber The subscriber.
@@ -845,7 +785,6 @@ class Records extends \Hizzle\Noptin\Objects\People {
 		);
 
 		$manual_recipients = $email->get_manual_recipients_ids();
-
 		if ( ! empty( $manual_recipients ) ) {
 			$args['include'] = $manual_recipients;
 		} elseif ( noptin_has_alk() ) {
@@ -892,12 +831,6 @@ class Records extends \Hizzle\Noptin\Objects\People {
 
 			// Allow other plugins to filter the query.
 			$args = apply_filters( 'noptin_mass_mailer_subscriber_query', $args, $email );
-		} else {
-			foreach ( array( 'language', 'language_not' ) as $key ) {
-				if ( isset( $options[ $key ] ) && '' !== $options[ $key ] && array() !== $options[ $key ] ) {
-					$args[ $key ] = $options[ $key ];
-				}
-			}
 		}
 
 		// Run the query...
@@ -1076,7 +1009,16 @@ class Records extends \Hizzle\Noptin\Objects\People {
 	 */
 	public function get_test_args( $rule ) {
 
-		$args = parent::get_test_args( $rule );
+		$subscriber_id = $this->get_test_id();
+
+		if ( empty( $subscriber_id ) ) {
+			throw new \Exception( 'No subscriber found.' );
+		}
+
+		$args = array(
+			'object_id'  => $subscriber_id,
+			'subject_id' => $subscriber_id,
+		);
 
 		if ( 'noptin_subscribers_import_item' === $rule->get_trigger_id() ) {
 			$args['extra_args'] = array(
@@ -1138,18 +1080,6 @@ class Records extends \Hizzle\Noptin\Objects\People {
 	 * @return array $actions The actions.
 	 */
 	public function get_actions() {
-		$editable_fields = get_editable_noptin_subscriber_fields();
-		$upsert_settings = $this->get_upsert_multi_value_settings( $editable_fields );
-		$field_order     = array( 'update_existing' );
-
-		// Keep replacement controls at the original field's position, with removal beside addition.
-		foreach ( $editable_fields as $name => $field ) {
-			$field_order[] = $name;
-			if ( isset( $upsert_settings[ $name . '::remove' ] ) ) {
-				$field_order[] = $name . '::remove';
-			}
-		}
-
 		$actions = array_merge(
 			parent::get_actions(),
 			array(
@@ -1166,7 +1096,7 @@ class Records extends \Hizzle\Noptin\Objects\People {
 						strtolower( $this->singular_label )
 					),
 					'callback'        => __CLASS__ . '::add_noptin_subscriber',
-					'extra_settings'  => $upsert_settings + array(
+					'extra_settings'  => array(
 						'update_existing' => array(
 							'label'   => __( 'Update existing subscribers', 'newsletter-optin-box' ),
 							'el'      => 'input',
@@ -1174,8 +1104,7 @@ class Records extends \Hizzle\Noptin\Objects\People {
 							'default' => true,
 						),
 					),
-					'action_fields'   => array_keys( array_diff_key( $editable_fields, $upsert_settings ) ),
-					'field_order'     => $field_order,
+					'action_fields'   => array_keys( get_editable_noptin_subscriber_fields() ),
 					'advanced_fields' => array( 'confirmed', 'status', 'ip_address', 'conversion_page' ),
 					'callback_args'   => array( 'settings', 'rule' ),
 				),
@@ -1391,54 +1320,6 @@ class Records extends \Hizzle\Noptin\Objects\People {
 	}
 
 	/**
-	 * Build add and remove controls for the editable multi-value subscriber fields.
-	 *
-	 * @param array $fields Editable subscriber fields keyed by name.
-	 * @return array Automation field settings.
-	 */
-	private function get_upsert_multi_value_settings( $fields ) {
-		$collection = noptin()->db()->store->get( 'subscribers' );
-		$settings   = array();
-
-		foreach ( $fields as $name => $field ) {
-			$prop = $collection->get_prop( $name );
-			if ( ! $prop || ! $prop->is_meta_key || ! $prop->is_meta_key_multiple ) {
-				continue;
-			}
-
-			$options = $prop->get_choices();
-			$control = array(
-				'el'           => empty( $options ) ? 'input' : 'select',
-				'type'         => 'text',
-				'options'      => $options,
-				'multiple'     => true,
-				'default'      => empty( $options ) ? '' : array(),
-				'map_field'    => true,
-				'show_in_meta' => true,
-			);
-
-			// Preserve the original key so saved rules show their values in the add control.
-			$settings[ $name ] = $control + array(
-				'label' => sprintf(
-					/* translators: %s: Subscriber field label. */
-					__( '%s to add', 'newsletter-optin-box' ),
-					$field['label']
-				),
-			);
-
-			$settings[ $name . '::remove' ] = $control + array(
-				'label' => sprintf(
-					/* translators: %s: Subscriber field label. */
-					__( '%s to remove', 'newsletter-optin-box' ),
-					$field['label']
-				),
-			);
-		}
-
-		return $settings;
-	}
-
-	/**
 	 * Processes a subscriber action.
 	 *
 	 * @param array $args
@@ -1511,18 +1392,6 @@ class Records extends \Hizzle\Noptin\Objects\People {
 		}
 
 		$field_name = str_replace( 'add_to_', '', $action_id );
-
-		/**
-		 * Filters whether a subscriber automation may add values to a field.
-		 *
-		 * @param bool       $allow      Whether to add the values.
-		 * @param string     $field_name Subscriber field merge tag.
-		 * @param int|string $recipient Subscriber ID or email address resolved by the action.
-		 */
-		if ( ! apply_filters( 'noptin_allow_automation_subscriber_field_add', true, $field_name, $args['email'] ) ) {
-			// Skipping this field update should let the rest of the workflow continue.
-			return true;
-		}
 
 		return update_noptin_subscriber(
 			$args['email'],
@@ -1733,8 +1602,19 @@ class Records extends \Hizzle\Noptin\Objects\People {
 		// Add subscriber activity.
 		$tabs['activity'] = array(
 			'title'        => __( 'Activity', 'newsletter-optin-box' ),
-			'type'         => 'timeline',
+			'type'         => 'table',
 			'emptyMessage' => __( 'No activity has been recorded yet.', 'newsletter-optin-box' ),
+			'headers'      => array(
+				array(
+					'label' => __( 'Date', 'newsletter-optin-box' ),
+					'name'  => 'i18n',
+				),
+				array(
+					'label'      => __( 'Activity', 'newsletter-optin-box' ),
+					'name'       => 'activity',
+					'is_primary' => true,
+				),
+			),
 			'callback'     => __CLASS__ . '::activity_callback',
 		);
 
@@ -1772,11 +1652,6 @@ class Records extends \Hizzle\Noptin\Objects\People {
 
 		/** @var \Hizzle\Noptin\Emails\Logs\Log[] $logs */
 		foreach ( $logs as $log ) {
-			// The activity timeline shows failed attempts; this tab lists delivered campaigns.
-			if ( 'send' === $log->get( 'activity' ) && '0' === (string) $log->get( 'activity_info' ) ) {
-				continue;
-			}
-
 			$campaign_id = $log->get( 'campaign_id' );
 
 			// Abort if no campaign ID.
@@ -1843,13 +1718,49 @@ class Records extends \Hizzle\Noptin\Objects\People {
 	}
 
 	/**
-	 * Retrieves the latest subscriber log and automation-task timeline entries.
+	 * Retrieves the subscriber's activity.
 	 *
 	 * @param array $request
-	 * @return array|\WP_Error
+	 * @return array
 	 */
 	public static function activity_callback( $request ) {
 
-		return Activity_Timeline::get( noptin_get_subscriber( $request['id'] ) );
+		$subscriber = noptin_get_subscriber( $request['id'] );
+		$activity   = $subscriber->get_activity();
+
+		if ( ! is_array( $activity ) || empty( $activity ) ) {
+			return array();
+		}
+
+		$prepared = array();
+
+		foreach ( $activity as $index => $data ) {
+			$time = $data['time'];
+			$date = new \Hizzle\Store\Date_Time( "@{$time}", new \DateTimeZone( 'UTC' ) );
+			$utc  = $date->utc();
+			$i18n = $date->context( 'view' );
+
+			// Use human readable time if the timestamp is less than 24 hours old.
+			if ( $time > time() - DAY_IN_SECONDS && $time < time() ) {
+				$i18n = sprintf(
+				/* translators: %s: Human-readable time difference. */
+					__( '%s ago', 'newsletter-optin-box' ),
+					human_time_diff( $time )
+				);
+			}
+
+			$prepared[] = array(
+				'id'       => $index + 1,
+				'time'     => $time,
+				'utc'      => $utc,
+				'i18n'     => $i18n,
+				'activity' => wp_kses_post( $data['content'] ),
+			);
+		}
+
+		// Sort by time.
+		usort( $prepared, 'noptin_sort_by_time_key' );
+
+		return array_values( $prepared );
 	}
 }

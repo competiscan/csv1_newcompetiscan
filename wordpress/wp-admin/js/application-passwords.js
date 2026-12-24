@@ -2,11 +2,6 @@
  * @output wp-admin/js/application-passwords.js
  */
 
-/**
- * Handles the Application Passwords functionality in the user profile screen.
- *
- * @param {JQueryStatic} $ The jQuery object.
- */
 ( function( $ ) {
 	var $appPassSection = $( '#application-passwords-section' ),
 		$newAppPassForm = $appPassSection.find( '.create-application-password' ),
@@ -172,8 +167,8 @@
 	 *
 	 * @since 5.6.0
 	 *
-	 * @param {jqXHR}  xhr         The XHR object from the ajax call.
-	 * @param {string} textStatus  The string categorizing the ajax request's status.
+	 * @param {jqXHR} xhr The XHR object from the ajax call.
+	 * @param {string} textStatus The string categorizing the ajax request's status.
 	 * @param {string} errorThrown The HTTP status error text.
 	 */
 	function handleErrorResponse( xhr, textStatus, errorThrown ) {
@@ -193,7 +188,7 @@
 	 *
 	 * @param {string} message The message to display.
 	 * @param {string} type    The notice type. Either 'success' or 'error'.
-	 * @return {jQuery} The notice element.
+	 * @returns {jQuery} The notice element.
 	 */
 	function addNotice( message, type ) {
 		var $notice = $( '<div></div>' )

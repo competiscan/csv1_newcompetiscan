@@ -29,23 +29,6 @@ class Text extends Base {
 	}
 
 	/**
-	 * Store decoded plain text without markup, merge tags, or shortcodes.
-	 *
-	 * @param mixed $value Submitted value.
-	 * @return string
-	 */
-	public function sanitize_value( $value ) {
-		if ( ! is_scalar( $value ) ) {
-			return '';
-		}
-
-		$value = html_entity_decode( (string) $value, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
-		$value = sanitize_text_field( wp_strip_all_tags( $value ) );
-
-		return sanitize_text_field( $this->strip_dynamic_tags( $value ) );
-	}
-
-	/**
 	 * @inheritdoc
 	 */
 	public function output( $args ) {
@@ -109,7 +92,10 @@ class Text extends Base {
 			$schema[ $column ]['default']  = '';
 		}
 
-		$schema[ $column ]['sanitize_callback'] = array( $this, 'sanitize_value' );
+		// Sanitize options.
+		if ( is_callable( array( $this, 'sanitize_value' ) ) ) {
+			$schema[ $column ]['sanitize_callback'] = array( $this, 'sanitize_value' );
+		}
 
 		return $schema;
 	}

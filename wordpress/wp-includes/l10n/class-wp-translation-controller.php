@@ -59,7 +59,9 @@ final class WP_Translation_Controller {
 	 * @return WP_Translation_Controller
 	 */
 	public static function get_instance(): WP_Translation_Controller {
-		self::$instance ??= new self();
+		if ( null === self::$instance ) {
+			self::$instance = new self();
+		}
 
 		return self::$instance;
 	}
@@ -97,7 +99,9 @@ final class WP_Translation_Controller {
 	 * @return bool True on success, false otherwise.
 	 */
 	public function load_file( string $translation_file, string $textdomain = 'default', ?string $locale = null ): bool {
-		$locale ??= $this->current_locale;
+		if ( null === $locale ) {
+			$locale = $this->current_locale;
+		}
 
 		$translation_file = realpath( $translation_file );
 
@@ -130,7 +134,9 @@ final class WP_Translation_Controller {
 			return false;
 		}
 
-		$this->loaded_translations[ $locale ][ $textdomain ] ??= array();
+		if ( ! isset( $this->loaded_translations[ $locale ][ $textdomain ] ) ) {
+			$this->loaded_translations[ $locale ][ $textdomain ] = array();
+		}
 
 		$this->loaded_translations[ $locale ][ $textdomain ][] = $moe;
 
@@ -235,7 +241,9 @@ final class WP_Translation_Controller {
 	 * @return bool True if there are any loaded translations, false otherwise.
 	 */
 	public function is_textdomain_loaded( string $textdomain = 'default', ?string $locale = null ): bool {
-		$locale ??= $this->current_locale;
+		if ( null === $locale ) {
+			$locale = $this->current_locale;
+		}
 
 		return isset( $this->loaded_translations[ $locale ][ $textdomain ] ) &&
 			array() !== $this->loaded_translations[ $locale ][ $textdomain ];
@@ -420,7 +428,9 @@ final class WP_Translation_Controller {
 	 * @return WP_Translation_File[] List of translation files.
 	 */
 	protected function get_files( string $textdomain = 'default', ?string $locale = null ): array {
-		$locale ??= $this->current_locale;
+		if ( null === $locale ) {
+			$locale = $this->current_locale;
+		}
 
 		return $this->loaded_translations[ $locale ][ $textdomain ] ?? array();
 	}
@@ -436,7 +446,9 @@ final class WP_Translation_Controller {
 	 * @return bool  True if the translation exists, false otherwise.
 	 */
 	public function has_translation( string $singular, string $textdomain = 'default', ?string $locale = null ): bool {
-		$locale ??= $this->current_locale;
+		if ( null === $locale ) {
+			$locale = $this->current_locale;
+		}
 
 		return false !== $this->locate_translation( $singular, $textdomain, $locale );
 	}

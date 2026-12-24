@@ -206,12 +206,7 @@ function _walk_bookmarks( $bookmarks, $args = '' ) {
  *                                          $categorize is true. Accepts 'ASC' (ascending) or 'DESC' (descending).
  *                                          Default 'ASC'.
  * }
- * @return string|void HTML list of bookmarks if 'echo' is false, nothing otherwise.
- * @phpstan-return (
- *     $args is array{ echo: false|0|''|'0', ... }
- *         ? string
- *         : ( $args is ''|'0'|array ? void : string|null )
- * )
+ * @return void|string Void if 'echo' argument is true, HTML list of bookmarks if 'echo' is false.
  */
 function wp_list_bookmarks( $args = '' ) {
 	$defaults = array(

@@ -44,18 +44,18 @@ class IXR_Value {
         if ($this->data === true || $this->data === false) {
             return 'boolean';
         }
-        if (is_int($this->data)) {
+        if (is_integer($this->data)) {
             return 'int';
         }
-        if (is_float($this->data)) {
+        if (is_double($this->data)) {
             return 'double';
         }
 
         // Deal with IXR object types base64 and date
-        if ($this->data instanceof IXR_Date) {
+        if (is_object($this->data) && is_a($this->data, 'IXR_Date')) {
             return 'date';
         }
-        if ($this->data instanceof IXR_Base64) {
+        if (is_object($this->data) && is_a($this->data, 'IXR_Base64')) {
             return 'base64';
         }
 
