@@ -28,6 +28,11 @@ class Sender {
 	private static $args = array(); // Should be private and reset after each send
 
 	/**
+	 * @var \PHPMailer\PHPMailer\PHPMailer|null Mailer with a generated plain-text alternative.
+	 */
+	private static $plain_text_mailer = null;
+
+	/**
 	 * Sends an email.
 	 *
 	 * A true return value does not automatically mean that the user received the
@@ -102,11 +107,16 @@ class Sender {
 			// Prepare the sending function.
 			$sending_function = apply_filters( 'noptin_email_sending_function', 'wp_mail', self::$args );
 
+			// All template processing is complete. Restore data only at the transport boundary.
+			self::$args['subject'] = html_entity_decode( self::$args['subject'], ENT_QUOTES, get_bloginfo( 'charset' ) );
+
+			self::$args = \Hizzle\Noptin\Core\Dynamic_Content_Tags::restore_literals( self::$args );
+
 			// Send the actual email.
 			$result = call_user_func(
 				$sending_function,
 				self::$args['recipients'],
-				html_entity_decode( self::$args['subject'], ENT_QUOTES, get_bloginfo( 'charset' ) ),
+				self::$args['subject'],
 				self::$args['message'],
 				self::prepare_headers( self::$args['headers'] ),
 				self::$args['attachments']
@@ -150,25 +160,22 @@ class Sender {
 			foreach ( self::$args['recipients'] as $recipient ) {
 				$subscriber = noptin_get_subscriber( $recipient );
 
-				if ( $subscriber->exists() ) {
-					if ( empty( $result ) ) {
-						$subscriber->record_activity(
-							sprintf(
-								// Don't translate this string.
-								// We'll use it when handling customer support.
-								'Failed sending an email to %1$s with the subject %2$s',
-								sanitize_email( $recipient ),
-								wp_specialchars_decode( self::$args['subject'] ) . '<code>' . esc_html( $error ) . '</code>'
-							)
-						);
-					} else {
-						$subscriber->record_sent_campaign( self::$args['campaign_id'] );
-					}
+				if ( $subscriber->exists() && ! empty( $result ) ) {
+					$subscriber->record_sent_campaign( self::$args['campaign_id'] );
 				}
 
 				if ( apply_filters( 'noptin_log_email_send', true, $result, self::$args ) ) {
-					increment_noptin_campaign_stat( self::$args['campaign_id'], '_noptin_sends' );
-					\Hizzle\Noptin\Emails\Logs\Main::create( 'send', self::$args['campaign_id'], $recipient, (int) $result );
+					if ( ! empty( $result ) ) {
+						increment_noptin_campaign_stat( self::$args['campaign_id'], '_noptin_sends' );
+					}
+
+					\Hizzle\Noptin\Emails\Logs\Main::create(
+						'send',
+						self::$args['campaign_id'],
+						$recipient,
+						(int) $result,
+						empty( $error ) ? array() : array( 'error' => $error )
+					);
 				}
 			}
 		}
@@ -193,14 +200,14 @@ class Sender {
 		$content  = self::get_content_type( 'text/plain' );
 
 		if ( ! empty( $reply_to ) && ! empty( $name ) ) {
-			$headers[] = "Reply-To:$name <$reply_to>";
+			$headers[] = "Reply-To: $name <$reply_to>";
 		}
 
-		$headers[] = "Content-Type:$content";
+		$headers[] = "Content-Type: $content";
 
 		if ( ! empty( self::$args['unsubscribe_url'] ) ) {
 			$url       = self::$args['unsubscribe_url'];
-			$headers[] = "List-Unsubscribe:<$url>";
+			$headers[] = "List-Unsubscribe: <$url>";
 
 			if ( 'https' === wp_parse_url( $url, PHP_URL_SCHEME ) ) {
 				$headers[] = 'List-Unsubscribe-Post: List-Unsubscribe=One-Click';
@@ -221,6 +228,7 @@ class Sender {
 		add_filter( 'wp_mail_from_name', array( __CLASS__, 'get_from_name' ) );
 		add_filter( 'wp_mail_content_type', array( __CLASS__, 'get_content_type' ), 1000 );
 		add_filter( 'wp_mail', array( __CLASS__, 'ensure_email_content' ), 1000000 );
+		add_action( 'phpmailer_init', array( __CLASS__, 'add_plain_text_alternative' ), 1000000 );
 		do_action( 'noptin_email_sender_before_sending', self::$args );
 	}
 
@@ -348,6 +356,20 @@ class Sender {
 	}
 
 	/**
+	 * Add an optional alternative from the final HTML without rendering the email again.
+	 *
+	 * @param \PHPMailer\PHPMailer\PHPMailer $mailer Mailer for this send.
+	 */
+	public static function add_plain_text_alternative( $mailer ) {
+		if ( 'html' !== strtolower( self::$args['content_type'] ) || 'text/html' !== $mailer->ContentType || ! get_noptin_option( 'email_plain_text_alternative', false ) ) {
+			return;
+		}
+
+		$mailer->AltBody         = noptin_convert_html_to_text( $mailer->Body );
+		self::$plain_text_mailer = $mailer;
+	}
+
+	/**
 	 * Remove filters/actions after the email is sent.
 	 *
 	 * @since 1.7.0
@@ -357,6 +379,13 @@ class Sender {
 		remove_filter( 'wp_mail_from_name', array( __CLASS__, 'get_from_name' ) );
 		remove_filter( 'wp_mail_content_type', array( __CLASS__, 'get_content_type' ), 1000 );
 		remove_filter( 'wp_mail', array( __CLASS__, 'ensure_email_content' ), 1000000 );
+		remove_action( 'phpmailer_init', array( __CLASS__, 'add_plain_text_alternative' ), 1000000 );
+
+		if ( null !== self::$plain_text_mailer ) {
+			self::$plain_text_mailer->AltBody = '';
+			self::$plain_text_mailer          = null;
+		}
+
 		do_action( 'noptin_email_sender_after_sending', self::$args );
 	}
 }

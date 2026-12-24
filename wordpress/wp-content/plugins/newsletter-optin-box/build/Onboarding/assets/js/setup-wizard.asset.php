@@ -1,1 +1,21 @@
-<?php return array('dependencies' => array('hizzlewp-components', 'hizzlewp-interface', 'react', 'react-dom', 'react-jsx-runtime', 'wp-api-fetch', 'wp-components', 'wp-compose', 'wp-data', 'wp-dom-ready', 'wp-i18n', 'wp-notices', 'wp-preferences', 'wp-url'), 'version' => 'a6f78f9847ff00c4d20a');
+<?php return array(
+	'dependencies' => array(
+		'hizzlewp-components',
+		'hizzlewp-interface',
+		'hizzlewp-settings',
+		'react',
+		'react-dom',
+		'react-jsx-runtime',
+		'wp-api-fetch',
+		'wp-components',
+		'wp-compose',
+		'wp-data',
+		'wp-date',
+		'wp-dom-ready',
+		'wp-i18n',
+		'wp-notices',
+		'wp-preferences',
+		'wp-url'
+	),
+	'version' => '7ab842ab77a628dc0961'
+);

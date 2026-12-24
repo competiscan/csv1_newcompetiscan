@@ -249,7 +249,9 @@ class Date extends Trigger {
 			array(
 				'methods'             => \WP_REST_Server::CREATABLE,
 				'callback'            => array( __CLASS__, 'rest_run_automation_rule' ),
-				'permission_callback' => 'current_user_can_manage_noptin',
+				'permission_callback' => function () {
+					return current_user_can( get_noptin_collection_capability( 'automation_rules' ) );
+				},
 				'args'                => array(
 					'id' => array(
 						'description'       => 'The automation rule id.',
@@ -365,7 +367,9 @@ class Date extends Trigger {
 
 		$rule = noptin_get_automation_rule( $task->get_primary_id() );
 
-		if ( is_wp_error( $rule ) || ! $rule->exists() || 'date' !== $rule->get_trigger_id() ) {
+		// Child steps inherit the Date trigger, but their pending tasks are independent
+		// loop iterations or runs. Rescheduling one must not delete its siblings.
+		if ( is_wp_error( $rule ) || ! $rule->exists() || $rule->get_parent_id() || 'date' !== $rule->get_trigger_id() ) {
 			return;
 		}
 
@@ -429,7 +433,6 @@ class Date extends Trigger {
 				'subject'        => get_option( 'admin_email' ),
 				'status'         => 'pending',
 				'primary_id'     => $rule->get_id(),
-				'secondary_id'   => $rule->get_action_id(),
 				'lookup_key'     => self::LOOKUP_KEY,
 			)
 		);
@@ -595,12 +598,11 @@ class Date extends Trigger {
 
 				$last_day_of_month = (int) gmdate( 't', noptin_string_to_timestamp( "$next_year-$next_month-1" ) );
 
-				if ( $date > $last_day_of_month ) {
-					$date = $last_day_of_month;
-				}
+				// Preserve the configured day when the candidate rolls into a longer month.
+				$candidate_date = min( $date, $last_day_of_month );
 
 				if ( $is_rescheduling && ! $last_checked_date ) {
-					$next_run = noptin_string_to_timestamp( "$next_year-$next_month-$date $time" );
+					$next_run = noptin_string_to_timestamp( "$next_year-$next_month-$candidate_date $time" );
 
 					if ( self::has_local_timestamp_passed( $next_run ) ) {
 						++$next_month;

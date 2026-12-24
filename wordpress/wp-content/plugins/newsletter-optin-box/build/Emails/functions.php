@@ -94,7 +94,7 @@ function noptin_generate_email_content( $email, $recipient, $track = true ) {
  */
 function noptin_convert_html_to_text( $html ) {
 
-	if ( empty( $html ) ) {
+	if ( null === $html || '' === $html || ! is_scalar( $html ) ) {
 		return '';
 	}
 
@@ -782,7 +782,7 @@ function noptin_record_ecommerce_purchase( $args ) {
 		array(
 			'activity'           => 'click',
 			'email'              => $email_address,
-			'date_created_after' => ! empty( $date_since ) ? "{$date_since} UTC" : '-30 days',
+			'date_created_after' => ! empty( $date_since ) ? get_date_from_gmt( $date_since, DATE_ATOM ) : '-30 days',
 			'orderby'            => 'date_created',
 			'order'              => 'DESC',
 			'number'             => 1,
@@ -889,7 +889,8 @@ function noptin_get_email_sending_rolling_period() {
 function noptin_emails_sent_this_period() {
 	$args = array(
 		'activity'           => 'send',
-		'date_created_after' => gmdate( 'Y-m-d H:i:s e', time() - noptin_get_email_sending_rolling_period() ),
+		'activity_info_not'  => '0',
+		'date_created_after' => noptin_get_query_date( time() - noptin_get_email_sending_rolling_period() ),
 	);
 
 	$emails_sent = (int) Hizzle\Noptin\Emails\Logs\Main::query( $args, 'count' );
@@ -906,7 +907,8 @@ function noptin_get_next_email_send_time() {
 
 	$args = array(
 		'activity'           => 'send',
-		'date_created_after' => gmdate( 'Y-m-d H:i:s e', time() - noptin_get_email_sending_rolling_period() ),
+		'activity_info_not'  => '0',
+		'date_created_after' => noptin_get_query_date( time() - noptin_get_email_sending_rolling_period() ),
 		'orderby'            => 'date_created',
 		'order'              => 'ASC',
 		'number'             => 1,
@@ -915,7 +917,7 @@ function noptin_get_next_email_send_time() {
 	/** @var \Hizzle\Noptin\Emails\Logs\Log[] $oldest_log */
 	$oldest_log = Hizzle\Noptin\Emails\Logs\Main::query( $args );
 
-	if ( empty( $oldest_log ) ) {
+	if ( is_wp_error( $oldest_log ) || empty( $oldest_log ) ) {
 		return false;
 	}
 
@@ -958,4 +960,75 @@ function noptin_should_split_emails_menu() {
 	$split      = is_array( $visibility ) && ! empty( $visibility['split_email_menu'] );
 
 	return apply_filters( 'noptin_should_split_emails_menu', $split );
+}
+
+/**
+ * Returns the capability used to manage a campaign type.
+ *
+ * @param string $type Campaign type.
+ * @return string
+ */
+function get_noptin_campaign_type_capability( $type ) {
+	if ( class_exists( '\\Hizzle\\Noptin\\Emails\\Main' ) ) {
+		if ( empty( $type ) ) {
+			$type = \Hizzle\Noptin\Emails\Main::get_default_email_type();
+		}
+
+		$email_type = \Hizzle\Noptin\Emails\Main::get_email_type( $type );
+		if ( $email_type && ! empty( $email_type->parent_type ) ) {
+			$type = $email_type->parent_type;
+		}
+	}
+
+	return 'manage_noptin_campaign_type_' . str_replace( '-', '_', sanitize_key( $type ) );
+}
+
+/**
+ * Checks whether the current user can manage a campaign type.
+ *
+ * @param string $type Campaign type.
+ * @return bool
+ */
+function current_user_can_manage_noptin_campaign_type( $type ) {
+	if ( 'trash' === $type ) {
+		return (bool) get_noptin_accessible_campaign_type_capability();
+	}
+
+	return current_user_can( 'manage_noptin_campaigns' ) || current_user_can( get_noptin_campaign_type_capability( $type ) );
+}
+
+/**
+ * Returns the first campaign-type capability available to the current user.
+ *
+ * @param int|null $user_id Optional user ID. Defaults to the current user.
+ * @return string|false
+ */
+function get_noptin_accessible_campaign_type_capability( $user_id = null ) {
+	$types = get_noptin_accessible_campaign_types( $user_id );
+	return empty( $types ) ? false : get_noptin_campaign_type_capability( reset( $types ) );
+}
+
+/**
+ * Returns all campaign types available to a user, including child types.
+ *
+ * @param int|null $user_id Optional user ID. Defaults to the current user.
+ * @return string[]
+ */
+function get_noptin_accessible_campaign_types( $user_id = null ) {
+
+	$user_id = is_null( $user_id ) ? get_current_user_id() : (int) $user_id;
+	$allowed = array();
+
+	foreach ( \Hizzle\Noptin\Emails\Main::get_email_types() as $type ) {
+		if ( 'trash' === $type->type ) {
+			continue;
+		}
+
+		$capability = get_noptin_campaign_type_capability( $type->type );
+		if ( user_can( $user_id, $capability ) ) {
+			$allowed[] = $type->type;
+		}
+	}
+
+	return $allowed;
 }
